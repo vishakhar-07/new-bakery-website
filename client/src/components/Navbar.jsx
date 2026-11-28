@@ -1,0 +1,288 @@
+
+import { useEffect, useState } from "react";
+import { Link, NavLink } from "react-router-dom";
+import { useCart } from "../context/CartContext";
+import { useWishlist } from "../context/WishlistContext";
+import SearchBar from "./SearchBar";
+import api from "../api";
+
+const staticLinks = [
+  { name: "Home", path: "/" },
+  { name: "Blog", path: "/blog" },
+  { name: "About Us", path: "/about" },
+  { name: "Contact Us", path: "/contact" },
+];
+
+function Navbar() {
+  const [open, setOpen] = useState(false);
+  const [categories, setCategories] = useState([]);
+  const [showCategories, setShowCategories] = useState(false);
+
+  const [siteSettings, setSiteSettings] = useState({
+    siteName: "Sweet Oven",
+    tagline: "Freshly Baked Happiness",
+    logo: "",
+  });
+
+  const { totalItems } = useCart();
+  const { wishlist } = useWishlist();
+  const wishlistCount = wishlist.length;
+
+  useEffect(() => {
+    let cancelled = false;
+
+    api.get("/categories")
+      .then((res) => {
+        if (!cancelled) {
+          setCategories(
+            Array.isArray(res.data)
+              ? res.data.filter((category) => category.isActive !== false)
+              : []
+          );
+        }
+      })
+      .catch((err) => {
+        console.error("Navbar categories error:", err);
+        if (!cancelled) setCategories([]);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    api.get("/website-settings")
+      .then((res) => {
+        if (!cancelled && res.data) {
+          setSiteSettings((prev) => ({
+            ...prev,
+            siteName: res.data.siteName || prev.siteName,
+            tagline: res.data.tagline || prev.tagline,
+            logo: res.data.logo || "",
+          }));
+        }
+      })
+      .catch((err) => console.error("Navbar settings error:", err));
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const categoryPath = (category) => {
+    if (["cakes", "pastry", "chocolates"].includes(category.slug)) {
+      return `/${category.slug}`;
+    }
+
+    return `/category/${category.slug}`;
+  };
+
+  const navLinks = [
+    staticLinks[0],
+    ...categories.map((category) => ({
+      name: category.name,
+      path: categoryPath(category),
+    })),
+    ...staticLinks.slice(1),
+  ];
+
+  return (
+    <header className="fixed top-0 left-0 z-50 w-full bg-white shadow-md">
+      <div className="bg-[#FFFCF8]">
+        <div className="max-w-[1500px] mx-auto px-4 sm:px-6 lg:px-10 py-3 lg:py-4">
+          <div className="flex items-center justify-between gap-4">
+            <button
+              onClick={() => setOpen(!open)}
+              className="lg:hidden text-[#75432B] text-2xl"
+              aria-label="Toggle menu"
+              aria-expanded={open}
+            >
+              {open ? "✕" : "☰"}
+            </button>
+
+            <Link
+              to="/"
+              onClick={() => setOpen(false)}
+              className="shrink-0 flex flex-col items-center leading-none"
+            >
+              {siteSettings.logo ? (
+                <img
+                  src={siteSettings.logo}
+                  alt={siteSettings.siteName}
+                  className="max-h-14 max-w-[180px] object-contain"
+                />
+              ) : (
+                <span className="font-serif italic font-bold text-[#75432B] text-2xl sm:text-3xl lg:text-[34px] tracking-tight">
+                  {siteSettings.siteName}
+                </span>
+              )}
+
+              <span className="text-[8px] sm:text-[9px] tracking-[3px] text-[#A8754D] mt-1 uppercase">
+                {siteSettings.tagline}
+              </span>
+            </Link>
+
+            <div className="hidden md:block flex-1 max-w-xl mx-4">
+              <SearchBar className="w-full" />
+            </div>
+
+            <div className="flex items-center gap-3 sm:gap-5">
+              <Link
+                to="/wishlist"
+                aria-label={`Wishlist ${wishlistCount} items`}
+                className="relative text-[#75432B] hover:text-[#C16D35] transition"
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" className="w-6 h-6">
+                  <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8Z" />
+                </svg>
+                {wishlistCount > 0 && (
+                  <span className="absolute -top-2 -right-2 bg-[#B85C36] text-white text-[10px] rounded-full min-w-4 h-4 flex items-center justify-center px-1">
+                    {wishlistCount}
+                  </span>
+                )}
+              </Link>
+
+              <Link
+                to="/cart"
+                aria-label={`Cart ${totalItems} items`}
+                className="relative text-[#75432B] hover:text-[#C16D35] transition"
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="w-6 h-6">
+                  <path d="M6 7h12l1 13H5L6 7z" />
+                  <path d="M9 7a3 3 0 0 1 6 0" />
+                </svg>
+                {totalItems > 0 && (
+                  <span className="absolute -top-2 -right-2 bg-[#B85C36] text-white text-[10px] rounded-full min-w-4 h-4 flex items-center justify-center px-1">
+                    {totalItems}
+                  </span>
+                )}
+              </Link>
+
+              <Link
+                to="/cakes"
+                className="hidden lg:block bg-[#A65327] text-white px-5 py-2.5 rounded-full text-sm font-semibold hover:bg-[#80401F] transition"
+              >
+                Order Now
+              </Link>
+            </div>
+          </div>
+
+          <div className="md:hidden mt-3">
+            <SearchBar className="w-full" />
+          </div>
+        </div>
+      </div>
+
+      {/* Desktop Navigation */}
+      <div className="bg-[#4A3525]">
+        <div className="max-w-[1500px] mx-auto px-4 sm:px-6 lg:px-10">
+          <nav className="hidden lg:flex relative items-center justify-center min-h-[48px]">
+
+            {/* All Categories Dropdown */}
+            <div
+              className="absolute left-0 h-[48px] flex items-center"
+              onMouseEnter={() => setShowCategories(true)}
+              onMouseLeave={() => setShowCategories(false)}
+            >
+              <button
+                type="button"
+                onClick={() => setShowCategories((prev) => !prev)}
+                aria-expanded={showCategories}
+                className="flex items-center gap-2 text-white text-xs font-bold tracking-wide pr-6 border-r border-white/30 h-[48px] hover:text-[#FFE2BD] transition"
+              >
+                <span className="text-lg">☰</span>
+                ALL CATEGORIES
+                <span className="text-xs"></span>
+              </button>
+
+              {showCategories && (
+                <div className="absolute top-full left-0 w-64 bg-white shadow-xl rounded-b-lg overflow-hidden z-50">
+                  {categories.length > 0 ? (
+                    categories.map((category) => (
+                      <Link
+                        key={category._id || category.slug}
+                        to={categoryPath(category)}
+                        onClick={() => setShowCategories(false)}
+                        className="block px-5 py-3 text-sm text-[#4A3525] hover:bg-[#FFF1E3] hover:text-[#A65327] transition border-b border-orange-50 last:border-0"
+                      >
+                        {category.name}
+                      </Link>
+                    ))
+                  ) : (
+                    <p className="px-5 py-3 text-sm text-gray-500">
+                      No categories available
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <div className="flex items-center justify-center gap-7">
+              {navLinks.map((link) => (
+                <NavLink
+                  key={link.path}
+                  to={link.path}
+                  end={link.path === "/"}
+                  className={({ isActive }) =>
+                    `relative h-[48px] flex items-center text-xs font-semibold tracking-wide transition-colors duration-300 ${
+                      isActive ? "text-[#FFE0B7]" : "text-white hover:text-[#FFE0B7]"
+                    }`
+                  }
+                >
+                  {({ isActive }) => (
+                    <>
+                      {link.name.toUpperCase()}
+                      <span
+                        className={`absolute bottom-0 left-0 w-full h-[2px] bg-[#FFE0B7] transition-transform duration-300 ${
+                          isActive ? "scale-x-100" : "scale-x-0"
+                        }`}
+                      />
+                    </>
+                  )}
+                </NavLink>
+              ))}
+            </div>
+          </nav>
+
+          {/* Mobile Navigation */}
+          {open && (
+            <nav className="lg:hidden flex flex-col py-4 gap-4">
+              <p className="text-[#FFE0B7] text-xs font-bold tracking-wider">
+                ALL CATEGORIES
+              </p>
+
+              {categories.map((category) => (
+                <NavLink
+                  key={category._id || category.slug}
+                  to={categoryPath(category)}
+                  onClick={() => setOpen(false)}
+                  className="text-white text-sm pl-3"
+                >
+                  {category.name}
+                </NavLink>
+              ))}
+
+              <div className="border-t border-white/20 my-2" />
+
+              {navLinks.map((link) => (
+                <NavLink
+                  key={link.path}
+                  to={link.path}
+                  onClick={() => setOpen(false)}
+                  className="text-white text-sm font-semibold"
+                >
+                  {link.name}
+                </NavLink>
+              ))}
+            </nav>
+          )}
+        </div>
+      </div>
+    </header>
+  );
+}
+
+export default Navbar;

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+
+  <url>
+    <loc>https://yourdomain.com/</loc>
+  </url>
+
+  <url>
+    <loc>https://yourdomain.com/cakes</loc>
+  </url>
+
+  <url>
+    <loc>https://yourdomain.com/pastry</loc>
+  </url>
+
+  <url>
+    <loc>https://yourdomain.com/chocolates</loc>
+  </url>
+
+  <url>
+    <loc>https://yourdomain.com/about</loc>
+  </url>
+
+  <url>
+    <loc>https://yourdomain.com/contact</loc>
+  </url>
+
+  <url>
+    <loc>https://yourdomain.com/blog</loc>
+  </url>
+
+  <url>
+    <loc>https://yourdomain.com/faq</loc>
+  </url>
+
+</urlset>

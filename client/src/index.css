@@ -1,0 +1,274 @@
+
+@import "tailwindcss";
+
+@theme {
+  --font-heading: "Playfair Display", serif;
+  --font-body: "Poppins", sans-serif;
+
+  --color-cream: var(--site-background, #FFF8F1);
+  --color-choco: #3B2418;
+  --color-brand: var(--site-primary, #8A3B2A);
+  --color-blush: #FBE9DC;
+
+  --animate-fade-up: fade-up 0.8s ease-out both;
+
+  @keyframes fade-up {
+    from {
+      opacity: 0;
+      transform: translateY(24px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+}
+
+/* Global Styles */
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+body {
+  font-family: var(--font-body);
+  background-color: var(--color-cream);
+  color: var(--color-choco);
+  margin: 0;
+  width: 100%;
+  min-width: 320px;
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+#root {
+  width: 100%;
+  max-width: 100%;
+  min-height: 100vh;
+  margin: 0;
+  padding: 0;
+}
+
+main,
+.page-transition {
+  width: 100%;
+  max-width: 100%;
+  margin: 0;
+}
+
+/* Hero Section */
+.hero-section {
+  isolation: isolate;
+  width: 100% !important;
+  max-width: 100% !important;
+  margin: 0 !important;
+}
+
+.hero-section img {
+  transition: transform 8s ease;
+}
+
+.hero-section:hover img {
+  transform: scale(1.04);
+}
+
+.hero-tag {
+  animation: fade-up 0.7s ease both;
+}
+
+.hero-text {
+  text-shadow: 0 3px 18px rgba(0, 0, 0, 0.5);
+  animation: fade-up 0.8s ease both;
+}
+
+.hero-description {
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.55);
+  animation: fade-up 1s ease both;
+}
+
+.hero-buttons {
+  animation: fade-up 1.1s ease both;
+}
+
+.hero-links {
+  animation: fade-up 1.2s ease both;
+}
+
+.hero-section > div.relative {
+  width: 100% !important;
+  max-width: none !important;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+  padding-left: 20px !important;
+  padding-right: 20px !important;
+}
+
+.hero-section > div.relative > div {
+  max-width: 850px !important;
+}
+
+/* Rotating Hero Word */
+.word-animation {
+  animation: word-enter 0.5s ease both;
+}
+
+@keyframes word-enter {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Features Section */
+.features-section,
+.features-section > div {
+  position: relative;
+  width: 100%;
+  max-width: none;
+}
+
+.features-section > div {
+  padding-left: 20px !important;
+  padding-right: 20px !important;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+}
+
+.feature-card {
+  cursor: default;
+}
+
+.feature-icon {
+  box-shadow: 0 5px 15px rgba(138, 59, 42, 0.08);
+}
+
+.feature-card:hover .feature-icon {
+  background-color: #ffe6c7;
+}
+
+.feature-accent {
+  transition: width 0.3s ease;
+}
+
+/* Page Transition */
+@keyframes page-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.page-transition {
+  animation: page-in 0.45s ease-out;
+}
+
+/* Hide scrollbar but keep scrolling enabled */
+.modal-scroll {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.modal-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+/* Mobile Improvements */
+@media (max-width: 640px) {
+  .hero-section {
+    min-height: 620px;
+  }
+
+  .hero-section h1 {
+    font-size: 2.7rem;
+  }
+
+  .hero-section p {
+    font-size: 1rem;
+  }
+
+  .hero-links {
+    gap: 8px;
+  }
+
+  .hero-links a {
+    font-size: 11px;
+    padding: 8px 12px;
+  }
+
+  .features-section {
+    padding-top: 3.5rem;
+    padding-bottom: 3.5rem;
+  }
+
+  .hero-section > div.relative {
+    padding-left: 16px !important;
+    padding-right: 16px !important;
+  }
+}
+
+/* Desktop spacing */
+@media (min-width: 1024px) {
+  .hero-section > div.relative {
+    padding-left: 24px !important;
+    padding-right: 24px !important;
+  }
+}
+
+/* Reduced Motion Accessibility */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  .hero-section:hover img {
+    transform: none;
+  }
+}
+
+/* Global button click effect */
+button,
+input[type="button"],
+input[type="submit"] {
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease,
+    transform 0.15s ease,
+    filter 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+button:active:not(:disabled),
+input[type="button"]:active,
+input[type="submit"]:active {
+  transform: scale(0.97);
+  filter: brightness(0.92);
+}
+
+button:focus-visible,
+input[type="button"]:focus-visible,
+input[type="submit"]:focus-visible {
+  outline: 2px solid #C87941;
+  outline-offset: 3px;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
