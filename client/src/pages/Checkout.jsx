@@ -31,7 +31,7 @@ function getToday() {
 function formatDate(date) {
   if (!date) return '';
 
-  const [year, month, day] = date.split('-');
+  const [year, month, day] = String(date).split('-');
 
   if (year && month && day) {
     return new Date(
@@ -46,6 +46,10 @@ function formatDate(date) {
   }
 
   return new Date(date).toLocaleDateString('en-IN');
+}
+
+function formatPrice(amount) {
+  return `₹${Number(amount || 0).toLocaleString('en-IN')}`;
 }
 
 function Field({ label, name, children }) {
@@ -113,7 +117,6 @@ function Checkout() {
     e.preventDefault();
     setError('');
 
-    // CAPTCHA validation
     if (!captchaToken) {
       setError('Please verify that you are not a robot.');
       return;
@@ -131,8 +134,7 @@ function Checkout() {
       (form.deliveryDate < today
         ? 'Delivery date cannot be in the past.'
         : '') ||
-      (earliestCustomDate &&
-      form.deliveryDate < earliestCustomDate
+      (earliestCustomDate && form.deliveryDate < earliestCustomDate
         ? `Custom cake delivery must be on or after ${formatDate(earliestCustomDate)}.`
         : '');
 
@@ -158,8 +160,6 @@ function Checkout() {
         quantity: item.quantity,
         messageOnCake: item.messageOnCake || '',
         customDetails: item.customDetails || '',
-
-        // Custom cake details
         isCustomCake: Boolean(item.isCustomCake),
         referenceImage: item.referenceImage || '',
         requestedDeliveryDate: item.requestedDeliveryDate || undefined,
@@ -169,12 +169,34 @@ function Checkout() {
     try {
       setSending(true);
 
-      const res = await api.post('/orders', payload);
-
-      setPlaced({
-        orderNumber: res.data.orderNumber,
-        phone: payload.phone,
+      // Customer token is used when logged in.
+      // Without a customer token, guest checkout continues normally.
+      const res = await api.post('/orders', payload, {
+        authType: 'customer',
       });
+
+      const savedOrder = res.data.order || res.data;
+
+      const orderDetails = {
+        ...savedOrder,
+        orderNumber:
+          savedOrder.orderNumber || res.data.orderNumber,
+        items: savedOrder.items || payload.items,
+        customerName:
+          savedOrder.customerName || payload.customerName,
+        phone: savedOrder.phone || payload.phone,
+        email: savedOrder.email || payload.email,
+        address: savedOrder.address || payload.address,
+        deliveryDate:
+          savedOrder.deliveryDate || payload.deliveryDate,
+        deliveryTimeSlot:
+          savedOrder.deliveryTimeSlot || payload.deliveryTimeSlot,
+        customerLoggedIn: Boolean(
+          localStorage.getItem('customerToken')
+        ),
+      };
+
+      setPlaced(orderDetails);
 
       setCaptchaToken(null);
       captchaRef.current?.reset();
@@ -193,38 +215,177 @@ function Checkout() {
   // Order successful screen
   if (placed) {
     return (
-      <section className="max-w-xl mx-auto px-6 py-24 text-center">
-        <div className="w-16 h-16 mx-auto rounded-full bg-green-100 text-green-700 flex items-center justify-center">
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            className="w-8 h-8"
-            aria-hidden="true"
-          >
-            <path d="M5 13l4 4L19 7" />
-          </svg>
+      <section className="bg-[#FBEEE2] min-h-[70vh] px-4 py-12">
+        <div className="max-w-2xl mx-auto">
+
+          <div className="bg-white rounded-3xl shadow-md p-6 sm:p-10">
+
+            <div className="w-16 h-16 mx-auto rounded-full bg-green-100 text-green-700 flex items-center justify-center">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="w-8 h-8"
+                aria-hidden="true"
+              >
+                <path d="M5 13l4 4L19 7" />
+              </svg>
+            </div>
+
+            <h1 className="font-heading text-3xl sm:text-4xl font-bold text-center mt-6">
+              Thank you!
+            </h1>
+
+            <p className="text-stone-600 text-center mt-3">
+              Your order has been successfully received.
+            </p>
+
+            {/* Order Information */}
+            <div className="bg-orange-50 rounded-2xl p-5 mt-7">
+              <div className="flex justify-between items-center gap-3">
+                <span className="text-stone-600 text-sm">
+                  Order Number
+                </span>
+
+                <strong className="text-brand">
+                  #{placed.orderNumber || 'Received'}
+                </strong>
+              </div>
+
+              <div className="flex justify-between items-center gap-3 mt-3">
+                <span className="text-stone-600 text-sm">
+                  Customer
+                </span>
+
+                <strong className="text-sm text-right">
+                  {placed.customerName}
+                </strong>
+              </div>
+
+              <div className="flex justify-between items-center gap-3 mt-3">
+                <span className="text-stone-600 text-sm">
+                  Phone
+                </span>
+
+                <strong className="text-sm">
+                  {placed.phone}
+                </strong>
+              </div>
+
+              <div className="flex justify-between items-center gap-3 mt-3">
+                <span className="text-stone-600 text-sm">
+                  Delivery Date
+                </span>
+
+                <strong className="text-sm">
+                  {formatDate(placed.deliveryDate)}
+                </strong>
+              </div>
+            </div>
+
+            {/* Purchased Products */}
+            <div className="mt-8">
+              <h2 className="font-heading text-xl font-semibold">
+                Purchase Details
+              </h2>
+
+              <div className="mt-4 space-y-4">
+                {(placed.items || []).map((item, index) => (
+                  <div
+                    key={item._id || index}
+                    className="flex justify-between gap-4 border-b border-orange-100 pb-3"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-semibold text-stone-800">
+                        {item.productName || 'Bakery Product'}
+                      </p>
+
+                      <p className="text-sm text-stone-500 mt-1">
+                        Quantity: {item.quantity || 1}
+                        {item.size ? ` • ${item.size}` : ''}
+                        {item.flavour ? ` • ${item.flavour}` : ''}
+                      </p>
+
+                      {item.isCustomCake && (
+                        <span className="inline-block mt-1 text-xs text-orange-700">
+                          Custom Cake
+                        </span>
+                      )}
+                    </div>
+
+                    <p className="font-semibold whitespace-nowrap">
+                      {formatPrice(item.itemTotal)}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Bill Summary */}
+            <div className="border-t border-orange-200 mt-6 pt-5 space-y-3">
+              <div className="flex justify-between text-sm text-stone-600">
+                <span>Subtotal</span>
+                <span>{formatPrice(placed.subtotal)}</span>
+              </div>
+
+              <div className="flex justify-between text-sm text-stone-600">
+                <span>Delivery Charge</span>
+                <span>{formatPrice(placed.deliveryCharge)}</span>
+              </div>
+
+              <div className="flex justify-between text-lg font-bold text-brand border-t border-orange-100 pt-4">
+                <span>Total Amount</span>
+                <span>{formatPrice(placed.totalAmount)}</span>
+              </div>
+
+              {(placed.items || []).some(
+                (item) => item.isCustomCake && Number(item.unitPrice) === 0
+              ) && (
+                <p className="text-xs text-orange-700">
+                  Custom cake pricing will be confirmed by our team.
+                </p>
+              )}
+            </div>
+
+            <p className="text-sm text-stone-600 text-center mt-6">
+              We will call you on <strong>{placed.phone}</strong> to confirm
+              your order. No online payment is required.
+            </p>
+
+            {/* Customer Invoice Links */}
+            {placed.customerLoggedIn && placed._id && (
+              <div className="grid sm:grid-cols-2 gap-3 mt-7">
+                <Link
+                  to={`/my-orders/${placed._id}/invoice`}
+                  className="text-center bg-brand text-white px-5 py-3 rounded-full font-semibold hover:opacity-90"
+                >
+                  View Invoice
+                </Link>
+
+                <Link
+                  to="/my-orders"
+                  className="text-center border border-brand text-brand px-5 py-3 rounded-full font-semibold hover:bg-orange-50"
+                >
+                  My Orders
+                </Link>
+              </div>
+            )}
+
+            <div className="text-center mt-6">
+              <Link
+                to="/"
+                className="inline-block text-brand font-semibold hover:underline"
+              >
+                Back to Home
+              </Link>
+            </div>
+
+          </div>
         </div>
-
-        <h1 className="font-heading text-4xl font-bold mt-6">
-          Thank you!
-        </h1>
-
-        <p className="text-stone-600 mt-4">
-          Your order <strong>#{placed.orderNumber}</strong> has been received.
-          We will call you on <strong>{placed.phone}</strong> to confirm it.
-        </p>
-
-        <Link
-          to="/"
-          className="inline-block mt-8 bg-brand text-white px-8 py-3 rounded-full font-semibold"
-        >
-          Back to Home
-        </Link>
       </section>
     );
   }

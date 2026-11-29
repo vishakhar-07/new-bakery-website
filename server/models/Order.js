@@ -15,6 +15,26 @@ const orderItemSchema = new mongoose.Schema(
       maxlength: [80, 'Product name can be at most 80 characters'],
     },
 
+    // Price saved when order is placed
+    unitPrice: {
+      type: Number,
+      min: 0,
+      default: 0,
+    },
+
+    quantity: {
+      type: Number,
+      default: 1,
+      min: 1,
+      max: 50,
+    },
+
+    itemTotal: {
+      type: Number,
+      min: 0,
+      default: 0,
+    },
+
     isCustomCake: {
       type: Boolean,
       default: false,
@@ -29,13 +49,6 @@ const orderItemSchema = new mongoose.Schema(
       type: String,
       trim: true,
       maxlength: [40, 'Flavour can be at most 40 characters'],
-    },
-
-    quantity: {
-      type: Number,
-      default: 1,
-      min: 1,
-      max: 50,
     },
 
     messageOnCake: {
@@ -70,6 +83,14 @@ const orderSchema = new mongoose.Schema(
       unique: true,
     },
 
+    // Customer account; optional for guest checkout
+    user: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      default: null,
+      index: true,
+    },
+
     customerName: {
       type: String,
       required: true,
@@ -91,7 +112,12 @@ const orderSchema = new mongoose.Schema(
       ],
     },
 
-    email: String,
+    email: {
+      type: String,
+      trim: true,
+      lowercase: true,
+      default: '',
+    },
 
     address: {
       type: String,
@@ -107,6 +133,24 @@ const orderSchema = new mongoose.Schema(
         validator: (v) => v.length >= 1 && v.length <= 20,
         message: 'An order must have between 1 and 20 items',
       },
+    },
+
+    subtotal: {
+      type: Number,
+      min: 0,
+      default: 0,
+    },
+
+    deliveryCharge: {
+      type: Number,
+      min: 0,
+      default: 0,
+    },
+
+    totalAmount: {
+      type: Number,
+      min: 0,
+      default: 0,
     },
 
     deliveryDate: {

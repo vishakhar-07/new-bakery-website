@@ -37,9 +37,14 @@ function ProductCard({ product }) {
         <div className="relative h-48 sm:h-52 md:h-56 w-full shrink-0 overflow-hidden bg-orange-50">
           <Link to={`/product/${product._id}`} className="block h-full">
             {image ? (
-              <img
+             <img
                 src={image}
                 alt={product.name}
+                loading="lazy"
+                decoding="async"
+                fetchPriority="low"
+                width="400"
+                height="300"
                 className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
               />
             ) : (

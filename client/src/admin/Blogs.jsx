@@ -203,6 +203,7 @@ function Blogs() {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("all");
   const [selectedIds, setSelectedIds] = useState([]);
+  const [viewMode, setViewMode] = useState("cards");
   const [previewBlog, setPreviewBlog] = useState(null);
   const [slugEdited, setSlugEdited] = useState(false);
 
@@ -1037,6 +1038,37 @@ function Blogs() {
               </button>
             ))}
           </div>
+
+          {/* Cards / Table Toggle */}
+          <div className="flex items-center justify-between gap-3 flex-wrap mt-4">
+            <p className="text-sm text-[#806A58]">Choose View:</p>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setViewMode("cards")}
+                aria-pressed={viewMode === "cards"}
+                className={`px-4 py-2 rounded-lg text-sm font-semibold ${
+                  viewMode === "cards"
+                    ? "bg-[#5A4A3E] text-white"
+                    : "bg-[#F7F3ED] text-[#806A58]"
+                }`}
+              >
+                Cards
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode("table")}
+                aria-pressed={viewMode === "table"}
+                className={`px-4 py-2 rounded-lg text-sm font-semibold ${
+                  viewMode === "table"
+                    ? "bg-[#5A4A3E] text-white"
+                    : "bg-[#F7F3ED] text-[#806A58]"
+                }`}
+              >
+                Table
+              </button>
+            </div>
+          </div>
         </div>
 
         {/* Bulk Actions */}
@@ -1074,7 +1106,110 @@ function Blogs() {
           </div>
         )}
 
+        {/* Cards View */}
+        {viewMode === "cards" && (
+          <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 p-4">
+            {visibleBlogs.length === 0 ? (
+              <div className="col-span-full text-center py-12 text-gray-500">
+                No blogs found.
+              </div>
+            ) : (
+              visibleBlogs.map((blog, index) => (
+                <article
+                  key={blog._id}
+                  className="bg-white border border-[#E8DED3] rounded-2xl p-4 shadow-sm"
+                >
+                  <div className="flex items-start gap-3">
+                    <input
+                      type="checkbox"
+                      checked={selectedIds.includes(blog._id)}
+                      onChange={() => toggleSelect(blog._id)}
+                      aria-label={`Select ${blog.title}`}
+                      className="w-4 h-4 mt-1 accent-[#806A58] cursor-pointer"
+                    />
+
+                    {blog.coverImage ? (
+                      <img
+                        src={blog.coverImage}
+                        alt={blog.title}
+                        loading="lazy"
+                        decoding="async"
+                        className="w-24 h-20 rounded-xl object-cover bg-[#F2EDE5] shrink-0"
+                      />
+                    ) : (
+                      <div className="w-24 h-20 rounded-xl bg-[#F2EDE5] flex items-center justify-center text-[#806A58] text-xs shrink-0">
+                        No Image
+                      </div>
+                    )}
+
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2 mb-2">
+                        <span className="text-xs font-bold text-[#806A58]">
+                          #{index + 1}
+                        </span>
+                        <span
+                          className={`px-3 py-1 rounded-full text-xs font-semibold ${
+                            blog.isPublished
+                              ? "bg-green-50 text-green-700"
+                              : "bg-amber-50 text-amber-700"
+                          }`}
+                        >
+                          {blog.isPublished ? "Published" : "Draft"}
+                        </span>
+                      </div>
+                      <h3 className="font-bold text-[#35251E] break-words">
+                        {blog.title}
+                      </h3>
+                      <p className="text-xs text-gray-500 mt-1">
+                        By {blog.author || "Admin"} · {formatDate(blog.createdAt)}
+                      </p>
+                    </div>
+                  </div>
+
+                  {blog.excerpt && (
+                    <p className="text-sm text-[#806A58] mt-4 whitespace-pre-line break-words">
+                      {blog.excerpt}
+                    </p>
+                  )}
+
+                  <div className="flex flex-wrap gap-3 mt-4 pt-3 border-t border-[#F0EAE2]">
+                    <button
+                      type="button"
+                      onClick={() => setPreviewBlog(blog)}
+                      className="text-[#806A58] hover:text-[#35251E] text-sm font-semibold"
+                    >
+                      Preview
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleEdit(blog)}
+                      className="text-blue-600 hover:text-blue-800 text-sm font-semibold"
+                    >
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handlePublishToggle(blog)}
+                      className="text-orange-600 hover:text-orange-800 text-sm font-semibold"
+                    >
+                      {blog.isPublished ? "Unpublish" : "Publish"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(blog._id)}
+                      className="text-red-600 hover:text-red-800 text-sm font-semibold"
+                    >
+                      Delete
+                    </button>
+                  </div>
+                </article>
+              ))
+            )}
+          </div>
+        )}
+
         {/* Table and Drag Context */}
+        {viewMode === "table" && (
         <div className="overflow-x-auto">
           <DndContext
             sensors={sensors}
@@ -1136,6 +1271,7 @@ function Blogs() {
             </table>
           </DndContext>
         </div>
+        )}
       </div>
 
       {/* Blog Preview Modal */}

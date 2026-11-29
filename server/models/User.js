@@ -4,7 +4,13 @@ const bcrypt = require('bcryptjs');
 
 const userSchema = new mongoose.Schema(
   {
-    name: { type: String, required: true },
+    name: {
+      type: String,
+      required: true,
+      trim: true,
+      minlength: 2,
+      maxlength: 50,
+    },
 
     email: {
       type: String,
@@ -14,15 +20,26 @@ const userSchema = new mongoose.Schema(
       trim: true,
     },
 
-    password: { type: String, required: true },
+    phone: {
+      type: String,
+      required: function () {
+        return this.role === 'customer';
+      },
+      trim: true,
+      match: /^[0-9]{10}$/,
+    },
+
+    password: {
+      type: String,
+      required: true,
+    },
 
     role: {
       type: String,
-      enum: ['admin', 'staff'],
+      enum: ['admin', 'staff', 'customer'],
       default: 'staff',
     },
 
-    // Forgot Password fields
     resetPasswordToken: {
       type: String,
       default: null,
@@ -39,6 +56,7 @@ const userSchema = new mongoose.Schema(
 // Password hashing
 userSchema.pre('save', async function () {
   if (!this.isModified('password')) return;
+
   this.password = await bcrypt.hash(this.password, 10);
 });
 

@@ -1,6 +1,6 @@
 
 import { useEffect, useState } from "react";
-import { Link, NavLink } from "react-router-dom";
+import { Link, NavLink, useNavigate } from "react-router-dom";
 import { useCart } from "../context/CartContext";
 import { useWishlist } from "../context/WishlistContext";
 import SearchBar from "./SearchBar";
@@ -17,6 +17,9 @@ function Navbar() {
   const [open, setOpen] = useState(false);
   const [categories, setCategories] = useState([]);
   const [showCategories, setShowCategories] = useState(false);
+  const [customer, setCustomer] = useState(null);
+
+  const navigate = useNavigate();
 
   const [siteSettings, setSiteSettings] = useState({
     siteName: "Sweet Oven",
@@ -28,6 +31,49 @@ function Navbar() {
   const { wishlist } = useWishlist();
   const wishlistCount = wishlist.length;
 
+  // Customer login status
+  useEffect(() => {
+    const loadCustomer = () => {
+      try {
+        const token = localStorage.getItem("customerToken");
+        const savedUser = localStorage.getItem("customerUser");
+
+        if (token && savedUser) {
+          const user = JSON.parse(savedUser);
+          setCustomer(user.role === "customer" ? user : null);
+        } else {
+          setCustomer(null);
+        }
+      } catch {
+        setCustomer(null);
+      }
+    };
+
+    loadCustomer();
+
+    window.addEventListener("storage", loadCustomer);
+    window.addEventListener("customer-auth-changed", loadCustomer);
+
+    return () => {
+      window.removeEventListener("storage", loadCustomer);
+      window.removeEventListener("customer-auth-changed", loadCustomer);
+    };
+  }, []);
+
+  // Customer logout
+  const handleLogout = () => {
+    localStorage.removeItem("customerToken");
+    localStorage.removeItem("customerUser");
+
+    setCustomer(null);
+    setOpen(false);
+
+    window.dispatchEvent(new Event("customer-auth-changed"));
+
+    navigate("/");
+  };
+
+  // Load categories
   useEffect(() => {
     let cancelled = false;
 
@@ -51,6 +97,7 @@ function Navbar() {
     };
   }, []);
 
+  // Load website settings
   useEffect(() => {
     let cancelled = false;
 
@@ -94,6 +141,8 @@ function Navbar() {
       <div className="bg-[#FFFCF8]">
         <div className="max-w-[1500px] mx-auto px-4 sm:px-6 lg:px-10 py-3 lg:py-4">
           <div className="flex items-center justify-between gap-4">
+
+            {/* Mobile Menu Button */}
             <button
               onClick={() => setOpen(!open)}
               className="lg:hidden text-[#75432B] text-2xl"
@@ -103,6 +152,7 @@ function Navbar() {
               {open ? "✕" : "☰"}
             </button>
 
+            {/* Website Logo */}
             <Link
               to="/"
               onClick={() => setOpen(false)}
@@ -125,19 +175,66 @@ function Navbar() {
               </span>
             </Link>
 
+            {/* Search */}
             <div className="hidden md:block flex-1 max-w-xl mx-4">
               <SearchBar className="w-full" />
             </div>
 
+            {/* Right Side Actions */}
             <div className="flex items-center gap-3 sm:gap-5">
+
+              {/* Customer Account - Desktop */}
+              {customer ? (
+                <div className="hidden sm:flex items-center gap-3 text-sm">
+                  <Link
+                    to="/my-orders"
+                    className="text-[#75432B] hover:text-[#C16D35] font-semibold transition"
+                  >
+                    My Orders
+                  </Link>
+
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    className="text-xs text-[#A65327] hover:underline"
+                  >
+                    Logout
+                  </button>
+                </div>
+              ) : (
+                <div className="hidden sm:flex items-center gap-3 text-sm">
+                  <Link
+                    to="/login"
+                    className="font-semibold text-[#75432B] hover:text-[#C16D35] transition"
+                  >
+                    Login
+                  </Link>
+
+                  <Link
+                    to="/signup"
+                    className="font-semibold text-[#A65327] hover:underline transition"
+                  >
+                    Sign Up
+                  </Link>
+                </div>
+              )}
+
+              {/* Wishlist */}
               <Link
                 to="/wishlist"
                 aria-label={`Wishlist ${wishlistCount} items`}
                 className="relative text-[#75432B] hover:text-[#C16D35] transition"
               >
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" className="w-6 h-6">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.7"
+                  className="w-6 h-6"
+                >
                   <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8Z" />
                 </svg>
+
                 {wishlistCount > 0 && (
                   <span className="absolute -top-2 -right-2 bg-[#B85C36] text-white text-[10px] rounded-full min-w-4 h-4 flex items-center justify-center px-1">
                     {wishlistCount}
@@ -145,15 +242,25 @@ function Navbar() {
                 )}
               </Link>
 
+              {/* Cart */}
               <Link
                 to="/cart"
                 aria-label={`Cart ${totalItems} items`}
                 className="relative text-[#75432B] hover:text-[#C16D35] transition"
               >
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="w-6 h-6">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.7"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="w-6 h-6"
+                >
                   <path d="M6 7h12l1 13H5L6 7z" />
                   <path d="M9 7a3 3 0 0 1 6 0" />
                 </svg>
+
                 {totalItems > 0 && (
                   <span className="absolute -top-2 -right-2 bg-[#B85C36] text-white text-[10px] rounded-full min-w-4 h-4 flex items-center justify-center px-1">
                     {totalItems}
@@ -161,6 +268,7 @@ function Navbar() {
                 )}
               </Link>
 
+              {/* Order Now */}
               <Link
                 to="/cakes"
                 className="hidden lg:block bg-[#A65327] text-white px-5 py-2.5 rounded-full text-sm font-semibold hover:bg-[#80401F] transition"
@@ -170,6 +278,7 @@ function Navbar() {
             </div>
           </div>
 
+          {/* Mobile Search */}
           <div className="md:hidden mt-3">
             <SearchBar className="w-full" />
           </div>
@@ -195,7 +304,6 @@ function Navbar() {
               >
                 <span className="text-lg">☰</span>
                 ALL CATEGORIES
-                <span className="text-xs"></span>
               </button>
 
               {showCategories && (
@@ -220,6 +328,7 @@ function Navbar() {
               )}
             </div>
 
+            {/* Main Links */}
             <div className="flex items-center justify-center gap-7">
               {navLinks.map((link) => (
                 <NavLink
@@ -228,7 +337,9 @@ function Navbar() {
                   end={link.path === "/"}
                   className={({ isActive }) =>
                     `relative h-[48px] flex items-center text-xs font-semibold tracking-wide transition-colors duration-300 ${
-                      isActive ? "text-[#FFE0B7]" : "text-white hover:text-[#FFE0B7]"
+                      isActive
+                        ? "text-[#FFE0B7]"
+                        : "text-white hover:text-[#FFE0B7]"
                     }`
                   }
                 >
@@ -277,6 +388,47 @@ function Navbar() {
                   {link.name}
                 </NavLink>
               ))}
+
+              <div className="border-t border-white/20 my-2" />
+
+              {/* Mobile Customer Account */}
+              {customer ? (
+                <>
+                  <Link
+                    to="/my-orders"
+                    onClick={() => setOpen(false)}
+                    className="text-white text-sm font-semibold"
+                  >
+                    My Orders
+                  </Link>
+
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    className="text-left text-[#FFE0B7] text-sm font-semibold"
+                  >
+                    Logout
+                  </button>
+                </>
+              ) : (
+                <>
+                  <Link
+                    to="/login"
+                    onClick={() => setOpen(false)}
+                    className="text-white text-sm font-semibold"
+                  >
+                    Customer Login
+                  </Link>
+
+                  <Link
+                    to="/signup"
+                    onClick={() => setOpen(false)}
+                    className="text-white text-sm font-semibold"
+                  >
+                    Create Account
+                  </Link>
+                </>
+              )}
             </nav>
           )}
         </div>

@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import api from "../api";
@@ -31,6 +30,7 @@ function Dashboard() {
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [viewMode, setViewMode] = useState("cards");
 
   const user = JSON.parse(localStorage.getItem("adminUser") || "{}");
   const isAdmin = user.role === "admin";
@@ -46,12 +46,12 @@ function Dashboard() {
             api.get("/messages"),
           ]);
 
-       setData({
-  products: productsRes.data,
-  orders: ordersRes.data,
-  blogs: blogsRes.data,
-  messages: messagesRes.data,
-});
+        setData({
+          products: productsRes.data,
+          orders: ordersRes.data,
+          blogs: blogsRes.data,
+          messages: messagesRes.data,
+        });
       } catch (err) {
         setError(
           err.response?.data?.message || "Unable to load dashboard data"
@@ -225,12 +225,49 @@ function Dashboard() {
         ))}
       </div>
 
+      {/* Recent Activity Heading + Cards/Table Toggle */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-5">
+        <div>
+          <h2 className="text-xl font-bold text-[#35251E]">
+            Recent Activity
+          </h2>
+          <p className="text-xs text-[#806A58] mt-1">
+            Switch between card and table view
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2 self-start sm:self-auto bg-[#F5F0EA] p-1 rounded-xl">
+          <button
+            type="button"
+            onClick={() => setViewMode("cards")}
+            className={`px-4 py-2 rounded-lg text-sm font-semibold transition ${
+              viewMode === "cards"
+                ? "bg-white text-[#4A3024] shadow-sm"
+                : "text-[#806A58] hover:bg-white/60"
+            }`}
+          >
+            ▦ Cards
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setViewMode("table")}
+            className={`px-4 py-2 rounded-lg text-sm font-semibold transition ${
+              viewMode === "table"
+                ? "bg-white text-[#4A3024] shadow-sm"
+                : "text-[#806A58] hover:bg-white/60"
+            }`}
+          >
+            ☷ Table
+          </button>
+        </div>
+      </div>
+
       {/* Recent Activity */}
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-
         {/* Recent Orders */}
-        <div className="bg-white rounded-2xl border border-[#E8DED3] shadow-sm overflow-hidden">
-          <div className="p-5 border-b border-[#E8DED3] flex justify-between items-center">
+        <div className="bg-white rounded-2xl border border-[#E8DED3] shadow-sm overflow-hidden min-w-0">
+          <div className="p-5 border-b border-[#E8DED3] flex justify-between items-center gap-3">
             <div>
               <h2 className="text-lg font-bold text-[#25211E]">
                 Recent Orders
@@ -242,7 +279,7 @@ function Dashboard() {
 
             <Link
               to="/admin/orders"
-              className="text-sm font-semibold text-[#806A58] hover:underline"
+              className="text-sm font-semibold text-[#806A58] hover:underline shrink-0"
             >
               View all →
             </Link>
@@ -252,43 +289,114 @@ function Dashboard() {
             <p className="p-6 text-sm text-gray-500">
               No orders yet.
             </p>
-          ) : (
-            recentOrders.map((order) => (
-              <Link
-                key={order._id}
-                to={`/admin/orders?open=${order._id}`}
-                className="px-5 py-4 border-b border-[#F0EAE2] last:border-0 flex items-center justify-between gap-3 hover:bg-[#FFFCF8] transition group"
-              >
-                <div className="min-w-0">
-                  <p className="font-semibold text-[#35251E] group-hover:text-[#806A58]">
-                    #{order.orderNumber || order._id.slice(-6)} ·{" "}
-                    {order.customerName}
-                  </p>
-
-                  <p className="text-xs text-gray-500 mt-1 truncate">
-                    {order.items?.[0]?.productName || "Order"}
-                    {order.items?.length > 1 &&
-                      ` +${order.items.length - 1} more`}{" "}
-                    · {formatDate(order.createdAt)}
-                  </p>
-                </div>
-
-                <span
-                  className={`shrink-0 px-3 py-1 rounded-full text-xs font-semibold capitalize ${
-                    statusStyle[order.status] ||
-                    "bg-gray-100 text-gray-600"
-                  }`}
+          ) : viewMode === "cards" ? (
+            <div className="p-4 grid grid-cols-1 gap-3">
+              {recentOrders.map((order) => (
+                <Link
+                  key={order._id}
+                  to={`/admin/orders?open=${order._id}`}
+                  className="block rounded-xl border border-[#F0EAE2] p-4 hover:bg-[#FFFCF8] hover:border-[#D8C7B6] transition"
                 >
-                  {order.status}
-                </span>
-              </Link>
-            ))
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="font-bold text-[#35251E] break-words">
+                        {order.customerName || "Customer"}
+                      </p>
+                      <p className="text-xs text-[#806A58] mt-1">
+                        Order #{order.orderNumber || order._id.slice(-6)}
+                      </p>
+                    </div>
+
+                    <span
+                      className={`shrink-0 px-3 py-1 rounded-full text-xs font-semibold capitalize ${
+                        statusStyle[order.status] ||
+                        "bg-gray-100 text-gray-600"
+                      }`}
+                    >
+                      {order.status}
+                    </span>
+                  </div>
+
+                  <div className="mt-3 pt-3 border-t border-[#F0EAE2]">
+                    <p className="text-sm text-[#51443B] break-words">
+                      {order.items?.length
+                        ? order.items
+                            .map((item) => item.productName || "Product")
+                            .join(", ")
+                        : "Order details"}
+                    </p>
+                    <p className="text-xs text-gray-500 mt-2">
+                      Order date: {formatDate(order.createdAt)}
+                    </p>
+                    <p className="text-xs font-semibold text-[#A1846B] mt-3">
+                      View order details →
+                    </p>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[560px] text-left text-sm">
+                <thead className="bg-[#FFFCF8] text-xs uppercase tracking-wide text-[#806A58]">
+                  <tr>
+                    <th className="px-4 py-3 font-semibold">Order</th>
+                    <th className="px-4 py-3 font-semibold">Customer</th>
+                    <th className="px-4 py-3 font-semibold">Items</th>
+                    <th className="px-4 py-3 font-semibold">Date</th>
+                    <th className="px-4 py-3 font-semibold">Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {recentOrders.map((order) => (
+                    <tr
+                      key={order._id}
+                      className="border-t border-[#F0EAE2] hover:bg-[#FFFCF8]"
+                    >
+                      <td className="px-4 py-3">
+                        <Link
+                          to={`/admin/orders?open=${order._id}`}
+                          className="font-semibold text-[#806A58] hover:underline"
+                        >
+                          #{order.orderNumber || order._id.slice(-6)}
+                        </Link>
+                      </td>
+                      <td className="px-4 py-3 text-[#35251E]">
+                        {order.customerName || "Customer"}
+                      </td>
+                      <td className="px-4 py-3 text-[#51443B] max-w-[180px]">
+                        <span className="line-clamp-2">
+                          {order.items?.length
+                            ? order.items
+                                .map((item) => item.productName || "Product")
+                                .join(", ")
+                            : "Order details"}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 text-gray-500 whitespace-nowrap">
+                        {formatDate(order.createdAt)}
+                      </td>
+                      <td className="px-4 py-3">
+                        <span
+                          className={`inline-block px-3 py-1 rounded-full text-xs font-semibold capitalize ${
+                            statusStyle[order.status] ||
+                            "bg-gray-100 text-gray-600"
+                          }`}
+                        >
+                          {order.status}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </div>
 
         {/* Recent Messages */}
-        <div className="bg-white rounded-2xl border border-[#E8DED3] shadow-sm overflow-hidden">
-          <div className="p-5 border-b border-[#E8DED3] flex justify-between items-center">
+        <div className="bg-white rounded-2xl border border-[#E8DED3] shadow-sm overflow-hidden min-w-0">
+          <div className="p-5 border-b border-[#E8DED3] flex justify-between items-center gap-3">
             <div>
               <h2 className="text-lg font-bold text-[#25211E]">
                 Recent Messages
@@ -300,7 +408,7 @@ function Dashboard() {
 
             <Link
               to="/admin/messages"
-              className="text-sm font-semibold text-[#806A58] hover:underline"
+              className="text-sm font-semibold text-[#806A58] hover:underline shrink-0"
             >
               View all →
             </Link>
@@ -310,37 +418,94 @@ function Dashboard() {
             <p className="p-6 text-sm text-gray-500">
               No messages yet.
             </p>
-          ) : (
-            recentMessages.map((msg) => (
-              <Link
-                key={msg._id}
-                to={`/admin/messages?open=${msg._id}`}
-                className="px-5 py-4 border-b border-[#F0EAE2] last:border-0 flex items-center justify-between gap-3 hover:bg-[#FFFCF8] transition group"
-              >
-                <div className="min-w-0">
-                  <p className="font-semibold text-[#35251E] group-hover:text-[#806A58]">
-                    {msg.name}
-                  </p>
-
-                  <p className="text-xs text-gray-500 mt-1 truncate">
-                    {msg.subject || msg.message}
-                  </p>
-
-                  <p className="text-xs text-gray-400 mt-1">
-                    {formatDate(msg.createdAt)}
-                  </p>
-                </div>
-
-                <span
-                  className={`shrink-0 px-3 py-1 rounded-full text-xs font-semibold capitalize ${
-                    statusStyle[msg.status] ||
-                    "bg-gray-100 text-gray-600"
-                  }`}
+          ) : viewMode === "cards" ? (
+            <div className="p-4 grid grid-cols-1 gap-3">
+              {recentMessages.map((msg) => (
+                <Link
+                  key={msg._id}
+                  to={`/admin/messages?open=${msg._id}`}
+                  className="block rounded-xl border border-[#F0EAE2] p-4 hover:bg-[#FFFCF8] hover:border-[#D8C7B6] transition"
                 >
-                  {msg.status}
-                </span>
-              </Link>
-            ))
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="font-bold text-[#35251E] break-words">
+                        {msg.name || "Customer"}
+                      </p>
+                      <p className="text-xs text-gray-500 mt-1">
+                        {formatDate(msg.createdAt)}
+                      </p>
+                    </div>
+
+                    <span
+                      className={`shrink-0 px-3 py-1 rounded-full text-xs font-semibold capitalize ${
+                        statusStyle[msg.status] ||
+                        "bg-gray-100 text-gray-600"
+                      }`}
+                    >
+                      {msg.status}
+                    </span>
+                  </div>
+
+                  <p className="text-sm font-semibold text-[#51443B] mt-3 break-words">
+                    {msg.subject || "No subject"}
+                  </p>
+                  <p className="text-sm text-gray-600 mt-1 whitespace-pre-wrap break-words">
+                    {msg.message || "No message content"}
+                  </p>
+                  <p className="text-xs font-semibold text-[#A1846B] mt-3">
+                    View message →
+                  </p>
+                </Link>
+              ))}
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[540px] text-left text-sm">
+                <thead className="bg-[#FFFCF8] text-xs uppercase tracking-wide text-[#806A58]">
+                  <tr>
+                    <th className="px-4 py-3 font-semibold">Name</th>
+                    <th className="px-4 py-3 font-semibold">Subject / Message</th>
+                    <th className="px-4 py-3 font-semibold">Date</th>
+                    <th className="px-4 py-3 font-semibold">Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {recentMessages.map((msg) => (
+                    <tr
+                      key={msg._id}
+                      className="border-t border-[#F0EAE2] hover:bg-[#FFFCF8]"
+                    >
+                      <td className="px-4 py-3 text-[#35251E]">
+                        <Link
+                          to={`/admin/messages?open=${msg._id}`}
+                          className="font-semibold hover:text-[#806A58] hover:underline"
+                        >
+                          {msg.name || "Customer"}
+                        </Link>
+                      </td>
+                      <td className="px-4 py-3 text-[#51443B] max-w-[220px]">
+                        <span className="line-clamp-2">
+                          {msg.subject || msg.message || "No message"}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 text-gray-500 whitespace-nowrap">
+                        {formatDate(msg.createdAt)}
+                      </td>
+                      <td className="px-4 py-3">
+                        <span
+                          className={`inline-block px-3 py-1 rounded-full text-xs font-semibold capitalize ${
+                            statusStyle[msg.status] ||
+                            "bg-gray-100 text-gray-600"
+                          }`}
+                        >
+                          {msg.status}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </div>
       </div>

@@ -50,6 +50,7 @@ function Messages() {
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [selectedIds, setSelectedIds] = useState([]);
+  const [viewMode, setViewMode] = useState("cards");
 
   const user = JSON.parse(localStorage.getItem("adminUser") || "{}");
   const isAdmin = user.role === "admin";
@@ -462,7 +463,37 @@ function Messages() {
           </div>
 
           <p className="text-sm text-[#806A58]">
-            Showing {visible.length} of {messages.length} messages
+            Showing {visible.length} of {messages.length} messages 
+
+            <div className="flex items-center justify-between gap-3 flex-wrap mt-4">
+  <p className="text-sm text-[#806A58]">Choose View:</p>
+
+  <div className="flex gap-2">
+    <button
+      type="button"
+      onClick={() => setViewMode("cards")}
+      className={`px-4 py-2 rounded-lg text-sm font-semibold ${
+        viewMode === "cards"
+          ? "bg-[#5A4A3E] text-white"
+          : "bg-[#F7F3ED] text-[#806A58]"
+      }`}
+    >
+      Cards
+    </button>
+
+    <button
+      type="button"
+      onClick={() => setViewMode("table")}
+      className={`px-4 py-2 rounded-lg text-sm font-semibold ${
+        viewMode === "table"
+          ? "bg-[#5A4A3E] text-white"
+          : "bg-[#F7F3ED] text-[#806A58]"
+      }`}
+    >
+      Table
+    </button>
+  </div>
+</div>
           </p>
         </div>
 
@@ -508,8 +539,153 @@ function Messages() {
           </div>
         )}
 
+
+
+{/* Cards View */}
+{viewMode === "cards" && (
+  <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 p-4">
+    {visible.length === 0 ? (
+      <div className="col-span-full text-center py-12 text-gray-500">
+        No messages found.
+      </div>
+    ) : (
+      visible.map((msg) => (
+        <div
+          key={msg._id}
+          className="bg-white border border-[#E8DED3] rounded-2xl p-4 shadow-sm"
+        >
+          <div className="flex justify-between items-start gap-3">
+            <div className="flex items-start gap-3 min-w-0">
+              <input
+                type="checkbox"
+                checked={selectedIds.includes(msg._id)}
+                onChange={() => toggleSelect(msg._id)}
+                className="w-4 h-4 mt-1 accent-[#5A4A3E]"
+              />
+
+              <div className="min-w-0">
+                <h3 className="font-bold text-[#35251E] break-words">
+                  {msg.name}
+                </h3>
+                <p className="text-sm text-gray-500 break-all">
+                  {msg.phone || "-"}
+                </p>
+                <p className="text-xs text-gray-400 mt-1">
+                  {formatDate(msg.createdAt)} {formatTime(msg.createdAt)}
+                </p>
+              </div>
+            </div>
+
+            <span
+              className={`shrink-0 px-3 py-1 rounded-full text-xs font-semibold capitalize border ${
+                statusStyle[msg.status] || ""
+              }`}
+            >
+              {msg.status}
+            </span>
+          </div>
+
+          <div className="mt-4">
+            <p className="font-semibold text-sm text-[#49372D]">
+              {msg.subject || "No Subject"}
+            </p>
+            <p className="text-sm text-gray-600 mt-2 whitespace-pre-line break-words">
+              {msg.message}
+            </p>
+          </div>
+
+          <div className="mt-4">
+            <label className="text-xs text-gray-500 block mb-1">
+              Update Status
+            </label>
+            <select
+              value={msg.status}
+              onChange={(e) =>
+                handleStatusChange(msg._id, e.target.value)
+              }
+              className={`border px-3 py-2 rounded-lg text-sm capitalize outline-none ${
+                statusStyle[msg.status] || ""
+              }`}
+            >
+              {STATUSES.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {openId === msg._id && (
+            <div className="mt-4 p-4 bg-[#FBF8F4] rounded-xl space-y-2 text-sm">
+              <p><b>Name:</b> {msg.name}</p>
+              <p><b>Phone:</b> {msg.phone || "-"}</p>
+              <p className="break-all"><b>Email:</b> {msg.email || "-"}</p>
+              <p><b>Subject:</b> {msg.subject || "-"}</p>
+              <p><b>Received:</b> {formatDate(msg.createdAt)}, {formatTime(msg.createdAt)}</p>
+              <div className="pt-2 border-t border-[#E8DED3]">
+                <b>Full Message:</b>
+                <p className="mt-2 whitespace-pre-line break-words">
+                  {msg.message}
+                </p>
+              </div>
+            </div>
+          )}
+
+          <div className="flex flex-wrap gap-3 mt-4 pt-3 border-t border-[#F0EAE2]">
+            <button
+              onClick={() => handleOpen(msg)}
+              className="text-blue-600 text-sm font-semibold"
+            >
+              {openId === msg._id ? "Close Details" : "Read Details"}
+            </button>
+
+            {msg.phone && (
+              <a
+                href={`tel:${msg.phone}`}
+                className="text-[#5A4A3E] text-sm font-semibold"
+              >
+                Call
+              </a>
+            )}
+
+            {msg.email && (
+              <a
+                href={`mailto:${msg.email}`}
+                className="text-[#5A4A3E] text-sm font-semibold"
+              >
+                Email
+              </a>
+            )}
+
+            {msg.status !== "replied" && (
+              <button
+                onClick={() => handleStatusChange(msg._id, "replied")}
+                className="text-green-600 text-sm font-semibold"
+              >
+                Mark Replied
+              </button>
+            )}
+
+            {isAdmin && (
+              <button
+                onClick={() => handleDelete(msg._id)}
+                className="text-red-600 text-sm font-semibold"
+              >
+                Delete
+              </button>
+            )}
+          </div>
+        </div>
+      ))
+    )}
+  </div>
+)}
+
+
         {/* Table */}
-        <div className="overflow-x-auto">
+        {/* Table View */}
+{viewMode === "table" && (
+  <div className="overflow-x-auto">
           <table className="w-full text-left min-w-[950px]">
             <thead className="bg-[#FBF8F4] text-xs uppercase tracking-wider text-[#806A58]">
               <tr>
@@ -718,7 +894,8 @@ function Messages() {
               )}
             </tbody>
           </table>
-        </div>
+  </div>
+)}
       </div>
     </div>
   );

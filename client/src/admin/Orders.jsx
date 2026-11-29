@@ -54,6 +54,7 @@ function Orders() {
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [selectedIds, setSelectedIds] = useState([]);
+  const [viewMode, setViewMode] = useState("cards");
 
   const user = JSON.parse(localStorage.getItem("adminUser") || "{}");
   const isAdmin = user.role === "admin";
@@ -489,6 +490,38 @@ ${items || "-"}`;
 
           <p className="text-sm text-[#806A58]">
             Showing {visibleOrders.length} of {orders.length} orders
+
+            <div className="flex items-center justify-between gap-3 flex-wrap mt-4">
+  <p className="text-sm text-[#806A58]">
+    Choose View:
+  </p>
+
+  <div className="flex gap-2">
+    <button
+      type="button"
+      onClick={() => setViewMode("cards")}
+      className={`px-4 py-2 rounded-lg text-sm font-semibold ${
+        viewMode === "cards"
+          ? "bg-[#5A4A3E] text-white"
+          : "bg-[#F7F3ED] text-[#806A58]"
+      }`}
+    >
+      Cards
+    </button>
+
+    <button
+      type="button"
+      onClick={() => setViewMode("table")}
+      className={`px-4 py-2 rounded-lg text-sm font-semibold ${
+        viewMode === "table"
+          ? "bg-[#5A4A3E] text-white"
+          : "bg-[#F7F3ED] text-[#806A58]"
+      }`}
+    >
+      Table
+    </button>
+  </div>
+</div>
           </p>
         </div>
 
@@ -536,7 +569,161 @@ ${items || "-"}`;
         )}
 
         {/* Table */}
-        <div className="overflow-x-auto">
+
+
+        {/* Cards View */}
+        {viewMode === "cards" && (
+          <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 p-4">
+            {visibleOrders.length === 0 ? (
+              <p className="text-center py-10 text-gray-500">
+                No orders found.
+              </p>
+            ) : (
+              visibleOrders.map((order) => (
+                <div
+                  key={order._id}
+                  className="border border-[#E8DED3] rounded-2xl p-4 bg-white shadow-sm space-y-3"
+                >
+                  <div className="flex justify-between items-start gap-2">
+                    <div className="flex gap-2 items-start">
+                      <input
+                        type="checkbox"
+                        checked={selectedIds.includes(order._id)}
+                        onChange={() => toggleSelect(order._id)}
+                        className="mt-1 accent-[#5A4A3E]"
+                      />
+
+                      <div>
+                        <h3 className="font-bold text-[#35251E]">
+                          Order #{order.orderNumber}
+                        </h3>
+                        <p className="text-xs text-gray-500 mt-1">
+                          {formatDate(order.createdAt)} · {formatTime(order.createdAt)}
+                        </p>
+                      </div>
+                    </div>
+
+                    <select
+                      value={order.status}
+                      onChange={(e) =>
+                        handleStatusChange(order._id, e.target.value)
+                      }
+                      className={`border px-2 py-1.5 rounded-full text-xs font-semibold capitalize max-w-[125px] ${statusStyle[order.status] || ""}`}
+                    >
+                      {STATUSES.map((s) => (
+                        <option key={s} value={s}>{s}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="border-t border-[#F0EAE2] pt-3 space-y-2 text-sm">
+                    <p>
+                      <span className="text-gray-500">Customer: </span>
+                      <b>{order.customerName}</b>
+                    </p>
+                    <p>
+                      <span className="text-gray-500">Phone: </span>
+                      {order.phone}
+                    </p>
+                    <p>
+                      <span className="text-gray-500">Items: </span>
+                      {order.items?.map((item) => item.productName).join(", ") || "-"}
+                    </p>
+                    <p>
+                      <span className="text-gray-500">Delivery: </span>
+                      {formatDate(order.deliveryDate)} · {order.deliveryTimeSlot || "-"}
+                    </p>
+                  </div>
+
+                  <div className="flex gap-4 border-t border-[#F0EAE2] pt-3">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setOpenId(openId === order._id ? null : order._id)
+                      }
+                      className="text-sm font-semibold text-blue-600"
+                    >
+                      {openId === order._id ? "Hide Details" : "View Details"}
+                    </button>
+
+                    {isAdmin && (
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(order._id)}
+                        className="text-sm font-semibold text-red-600"
+                      >
+                        Delete
+                      </button>
+                    )}
+                  </div>
+
+                  {openId === order._id && (
+                    <div className="border-t border-[#E8DED3] pt-3 space-y-4 text-sm">
+                      <div>
+                        <h4 className="font-bold text-[#A1846B] mb-2">
+                          Customer & Delivery
+                        </h4>
+                        <div className="bg-[#FBF8F4] rounded-xl p-3 space-y-2 break-words">
+                          <p><b>Name:</b> {order.customerName}</p>
+                          <p><b>Phone:</b> {order.phone}</p>
+                          <p><b>Email:</b> {order.email || "-"}</p>
+                          <p><b>Address:</b> {order.address || "-"}</p>
+                          <p>
+                            <b>Delivery:</b> {formatDate(order.deliveryDate)}{" "}
+                            {order.deliveryTimeSlot || ""}
+                          </p>
+                          <p>
+                            <b>Ordered:</b> {formatDate(order.createdAt)}{" "}
+                            {formatTime(order.createdAt)}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div>
+                        <h4 className="font-bold text-[#A1846B] mb-2">
+                          Ordered Items ({order.items?.length || 0})
+                        </h4>
+
+                        <div className="space-y-2">
+                          {order.items?.map((item, index) => (
+                            <div
+                              key={index}
+                              className="bg-[#FBF8F4] rounded-xl p-3 space-y-2"
+                            >
+                              <div className="flex justify-between gap-2">
+                                <b>{item.productName}</b>
+                                <b>× {item.quantity}</b>
+                              </div>
+
+                              {item.size && <p>Size: {item.size}</p>}
+                              {item.flavour && <p>Flavour: {item.flavour}</p>}
+
+                              {item.messageOnCake && (
+                                <p className="break-words">
+                                  <b>Message on cake:</b> {item.messageOnCake}
+                                </p>
+                              )}
+
+                              {item.customDetails && (
+                                <p className="break-words">
+                                  <b>Custom details:</b> {item.customDetails}
+                                </p>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ))
+            )}
+          </div>
+        )}
+
+       {/* Table View */}
+{viewMode === "table" && (
+  <div className="overflow-x-auto">
           <table className="w-full text-left min-w-[950px]">
             <thead className="bg-[#FBF8F4] text-xs uppercase tracking-wider text-[#806A58]">
               <tr>
@@ -788,8 +975,10 @@ ${items || "-"}`;
               )}
             </tbody>
           </table>
-        </div>
+  </div>
+)}
       </div>
+      
     </div>
   );
 }

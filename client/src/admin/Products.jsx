@@ -12,6 +12,7 @@ function Products() {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("all");
   const [categoryFilter, setCategoryFilter] = useState("all");
+  const [viewMode, setViewMode] = useState("cards");
 
   const initialFormData = {
     name: "",
@@ -172,8 +173,6 @@ function Products() {
     (category) => category.slug === formData.category
   );
 
-  // The admin API populates each subcategory's category field.
-  // This also supports an unpopulated category ID if the API response changes.
   const selectedSubCategories = subCategories.filter((item) => {
     const parentId =
       typeof item.category === "object"
@@ -552,6 +551,32 @@ function Products() {
               <p className="text-sm text-[#806A58] mt-1">
                 {filteredProducts.length} products found
               </p>
+              <div className="flex gap-2 mt-4">
+                <button
+                  type="button"
+                  onClick={() => setViewMode("cards")}
+                  aria-pressed={viewMode === "cards"}
+                  className={`px-4 py-2 rounded-lg text-sm font-semibold transition ${
+                    viewMode === "cards"
+                      ? "bg-[#5A4A3E] text-white"
+                      : "bg-[#F2EDE5] text-[#49372D]"
+                  }`}
+                >
+                  ▦ Cards
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode("table")}
+                  aria-pressed={viewMode === "table"}
+                  className={`px-4 py-2 rounded-lg text-sm font-semibold transition ${
+                    viewMode === "table"
+                      ? "bg-[#5A4A3E] text-white"
+                      : "bg-[#F2EDE5] text-[#49372D]"
+                  }`}
+                >
+                  ☰ Table
+                </button>
+              </div>
             </div>
 
             <div className="flex flex-col sm:flex-row gap-3">
@@ -589,85 +614,39 @@ function Products() {
           </div>
         </div>
 
-        {/* Product Table */}
-        <div className="overflow-x-auto">
-          <table className="w-full text-left min-w-[750px]">
-            <thead className="bg-[#FBF8F4]">
-              <tr className="text-xs uppercase tracking-wider text-[#806A58]">
-                <th className="px-6 py-4">Product</th>
-                <th className="px-6 py-4">Category</th>
-                <th className="px-6 py-4">Price</th>
-                <th className="px-6 py-4">Status</th>
-                <th className="px-6 py-4">Actions</th>
-              </tr>
-            </thead>
+        {/* Product Cards */}
+        {viewMode === "cards" && (
+          <div className="p-4 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5">
+            {filteredProducts.length === 0 ? (
+              <p className="text-center text-gray-500 py-10 col-span-full">
+                No products found.
+              </p>
+            ) : (
+              filteredProducts.map((product) => (
+                <div
+                  key={product._id}
+                  className="border border-[#E8DED3] rounded-2xl overflow-hidden bg-white shadow-sm"
+                >
+                  {product.images?.[0] ? (
+                    <img
+                      src={product.images[0]}
+                      alt={product.name}
+                      loading="lazy"
+                      className="w-full h-48 object-cover bg-[#F2EDE5]"
+                    />
+                  ) : (
+                    <div className="w-full h-48 bg-[#F2EDE5] flex items-center justify-center text-[#806A58]">
+                      No Image
+                    </div>
+                  )}
 
-            <tbody>
-              {filteredProducts.length === 0 ? (
-                <tr>
-                  <td colSpan="5" className="text-center py-12 text-gray-500">
-                    No products found.
-                  </td>
-                </tr>
-              ) : (
-                filteredProducts.map((product) => (
-                  <tr
-                    key={product._id}
-                    className="border-t border-[#F0EAE2] hover:bg-[#FFFCF8] transition"
-                  >
-                    <td className="px-6 py-4">
-                      <div className="flex items-center gap-4">
-                        {product.images?.[0] ? (
-                          <img
-                            src={product.images[0]}
-                            alt={product.name}
-                            className="w-14 h-14 rounded-xl object-cover bg-[#F2EDE5]"
-                          />
-                        ) : (
-                          <div className="w-14 h-14 rounded-xl bg-[#F2EDE5] flex items-center justify-center text-[#806A58] text-xl">
-                            No Image
-                          </div>
-                        )}
-
-                        <div>
-                          <p className="font-semibold text-[#35251E]">
-                            {product.name}
-                          </p>
-                          <p className="text-xs text-gray-400 mt-1">
-                            {product.subCategory
-                              ? subCategories.find(
-                                  (item) => item.slug === product.subCategory
-                                )?.name || product.subCategory
-                              : "Bakery product"}
-                          </p>
-                        </div>
-                      </div>
-                    </td>
-
-                    <td className="px-6 py-4">
-                      <span className="bg-[#F7F3ED] text-[#806A58] px-3 py-1.5 rounded-lg text-xs font-semibold capitalize">
-                        {categories.find(
-                          (category) => category.slug === product.category
-                        )?.name || product.category}
-                      </span>
-                    </td>
-
-                    <td className="px-6 py-4 font-semibold text-[#35251E]">
-                      {product.discountPrice ? (
-                        <>
-                          ₹{product.discountPrice}
-                          <span className="ml-2 text-xs text-gray-400 line-through font-normal">
-                            ₹{product.price}
-                          </span>
-                        </>
-                      ) : (
-                        <>₹{product.price}</>
-                      )}
-                    </td>
-
-                    <td className="px-6 py-4">
+                  <div className="p-5">
+                    <div className="flex justify-between items-start gap-2">
+                      <h3 className="font-bold text-lg text-[#35251E]">
+                        {product.name}
+                      </h3>
                       <span
-                        className={`px-3 py-1.5 rounded-full text-xs font-semibold ${
+                        className={`shrink-0 px-2 py-1 rounded-full text-xs font-semibold ${
                           product.isAvailable
                             ? "bg-green-50 text-green-700"
                             : "bg-red-50 text-red-600"
@@ -675,36 +654,198 @@ function Products() {
                       >
                         {product.isAvailable ? "Available" : "Unavailable"}
                       </span>
-                    </td>
+                    </div>
 
-                    <td className="px-6 py-4">
-                      <div className="flex items-center gap-3">
-                        <button
-                          onClick={() => handleEdit(product)}
-                          className="text-blue-600 hover:text-blue-800 text-sm font-semibold"
-                        >
-                          Edit
-                        </button>
-                        <button
-                          onClick={() => handleAvailability(product)}
-                          className="text-orange-600 hover:text-orange-800 text-sm font-semibold"
-                        >
-                          {product.isAvailable ? "Hide" : "Show"}
-                        </button>
-                        <button
-                          onClick={() => handleDelete(product._id)}
-                          className="text-red-600 hover:text-red-800 text-sm font-semibold"
-                        >
-                          Delete
-                        </button>
-                      </div>
+                    <p className="text-sm text-[#806A58] mt-2">
+                      Category:{" "}
+                      {categories.find(
+                        (category) => category.slug === product.category
+                      )?.name || product.category}
+                    </p>
+
+                    <p className="text-sm text-[#806A58] mt-1">
+                      Subcategory:{" "}
+                      {product.subCategory
+                        ? subCategories.find(
+                            (item) => item.slug === product.subCategory
+                          )?.name || product.subCategory
+                        : "Bakery product"}
+                    </p>
+
+                    <div className="mt-3">
+                      {product.discountPrice ? (
+                        <>
+                          <span className="font-bold text-lg text-[#35251E]">
+                            ₹{product.discountPrice}
+                          </span>
+                          <span className="ml-2 text-sm text-gray-400 line-through">
+                            ₹{product.price}
+                          </span>
+                        </>
+                      ) : (
+                        <span className="font-bold text-lg text-[#35251E]">
+                          ₹{product.price}
+                        </span>
+                      )}
+                    </div>
+
+                    {product.description && (
+                      <p className="text-sm text-gray-500 mt-3">
+                        {product.description}
+                      </p>
+                    )}
+
+                    {product.tags?.length > 0 && (
+                      <p className="text-xs text-[#A1846B] mt-3">
+                        Tags: {product.tags.join(", ")}
+                      </p>
+                    )}
+
+                    <div className="flex flex-wrap gap-3 mt-5 pt-4 border-t border-[#F0EAE2]">
+                      <button
+                        onClick={() => handleEdit(product)}
+                        className="text-blue-600 hover:text-blue-800 text-sm font-semibold"
+                      >
+                        Edit
+                      </button>
+                      <button
+                        onClick={() => handleAvailability(product)}
+                        className="text-orange-600 hover:text-orange-800 text-sm font-semibold"
+                      >
+                        {product.isAvailable ? "Hide" : "Show"}
+                      </button>
+                      <button
+                        onClick={() => handleDelete(product._id)}
+                        className="text-red-600 hover:text-red-800 text-sm font-semibold"
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        )}
+
+        {/* Product Table */}
+        {viewMode === "table" && (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left min-w-[750px]">
+              <thead className="bg-[#FBF8F4]">
+                <tr className="text-xs uppercase tracking-wider text-[#806A58]">
+                  <th className="px-6 py-4">Product</th>
+                  <th className="px-6 py-4">Category</th>
+                  <th className="px-6 py-4">Price</th>
+                  <th className="px-6 py-4">Status</th>
+                  <th className="px-6 py-4">Actions</th>
+                </tr>
+              </thead>
+
+              <tbody>
+                {filteredProducts.length === 0 ? (
+                  <tr>
+                    <td colSpan="5" className="text-center py-12 text-gray-500">
+                      No products found.
                     </td>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+                ) : (
+                  filteredProducts.map((product) => (
+                    <tr
+                      key={product._id}
+                      className="border-t border-[#F0EAE2] hover:bg-[#FFFCF8] transition"
+                    >
+                      <td className="px-6 py-4">
+                        <div className="flex items-center gap-4">
+                          {product.images?.[0] ? (
+                            <img
+                              src={product.images[0]}
+                              alt={product.name}
+                              loading="lazy"
+                              className="w-14 h-14 rounded-xl object-cover bg-[#F2EDE5]"
+                            />
+                          ) : (
+                            <div className="w-14 h-14 rounded-xl bg-[#F2EDE5] flex items-center justify-center text-[#806A58] text-xs">
+                              No Image
+                            </div>
+                          )}
+                          <div>
+                            <p className="font-semibold text-[#35251E]">
+                              {product.name}
+                            </p>
+                            <p className="text-xs text-gray-400 mt-1">
+                              {product.subCategory
+                                ? subCategories.find(
+                                    (item) => item.slug === product.subCategory
+                                  )?.name || product.subCategory
+                                : "Bakery product"}
+                            </p>
+                          </div>
+                        </div>
+                      </td>
+
+                      <td className="px-6 py-4">
+                        <span className="bg-[#F7F3ED] text-[#806A58] px-3 py-1.5 rounded-lg text-xs font-semibold capitalize">
+                          {categories.find(
+                            (category) => category.slug === product.category
+                          )?.name || product.category}
+                        </span>
+                      </td>
+
+                      <td className="px-6 py-4 font-semibold text-[#35251E]">
+                        {product.discountPrice ? (
+                          <>
+                            ₹{product.discountPrice}
+                            <span className="ml-2 text-xs text-gray-400 line-through font-normal">
+                              ₹{product.price}
+                            </span>
+                          </>
+                        ) : (
+                          <>₹{product.price}</>
+                        )}
+                      </td>
+
+                      <td className="px-6 py-4">
+                        <span
+                          className={`px-3 py-1.5 rounded-full text-xs font-semibold ${
+                            product.isAvailable
+                              ? "bg-green-50 text-green-700"
+                              : "bg-red-50 text-red-600"
+                          }`}
+                        >
+                          {product.isAvailable ? "Available" : "Unavailable"}
+                        </span>
+                      </td>
+
+                      <td className="px-6 py-4">
+                        <div className="flex items-center gap-3">
+                          <button
+                            onClick={() => handleEdit(product)}
+                            className="text-blue-600 hover:text-blue-800 text-sm font-semibold"
+                          >
+                            Edit
+                          </button>
+                          <button
+                            onClick={() => handleAvailability(product)}
+                            className="text-orange-600 hover:text-orange-800 text-sm font-semibold"
+                          >
+                            {product.isAvailable ? "Hide" : "Show"}
+                          </button>
+                          <button
+                            onClick={() => handleDelete(product._id)}
+                            className="text-red-600 hover:text-red-800 text-sm font-semibold"
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
     </div>
   );
