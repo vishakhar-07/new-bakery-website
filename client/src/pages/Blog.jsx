@@ -1,41 +1,56 @@
 
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import api from "../api";
+import { cachedGet, getCachedData } from "../utils/storeCache";
 import Seo from "../components/Seo";
 import { absoluteUrl } from "../config/site";
 
+function formatPublishedBlogs(data) {
+  return Array.isArray(data)
+    ? data
+        .filter((blog) => blog.isPublished)
+        .sort(
+          (a, b) =>
+            new Date(b.createdAt || 0) -
+            new Date(a.createdAt || 0)
+        )
+    : [];
+}
+
 function Blog() {
-  const [blogs, setBlogs] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [blogs, setBlogs] = useState(() =>
+    formatPublishedBlogs(getCachedData("/blogs"))
+  );
+  const [loading, setLoading] = useState(
+    () => !Array.isArray(getCachedData("/blogs"))
+  );
   const [error, setError] = useState("");
   const [visibleCount, setVisibleCount] = useState(6);
 
   const BLOGS_PER_LOAD = 6;
 
   useEffect(() => {
-    api
-      .get("/blogs")
-      .then((res) => {
-        const publishedBlogs = Array.isArray(res.data)
-          ? res.data
-              .filter((blog) => blog.isPublished)
-              .sort(
-                (a, b) =>
-                  new Date(b.createdAt || 0) -
-                  new Date(a.createdAt || 0)
-              )
-          : [];
+    let cancelled = false;
 
-        setBlogs(publishedBlogs);
+    cachedGet("/blogs")
+      .then((data) => {
+        if (!cancelled) {
+          setBlogs(formatPublishedBlogs(data));
+        }
       })
       .catch((err) => {
         console.error("Blog fetch error:", err);
-        setError("Unable to load blogs. Please try again later.");
+        if (!cancelled && !Array.isArray(getCachedData("/blogs"))) {
+          setError("Unable to load blogs. Please try again later.");
+        }
       })
       .finally(() => {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       });
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const visibleBlogs = blogs.slice(0, visibleCount);

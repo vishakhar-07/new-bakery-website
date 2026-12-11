@@ -57,5 +57,6 @@ reviewSchema.index(
   { order: 1, product: 1 },
   { unique: true }
 );
+reviewSchema.index({ product: 1, isApproved: 1, createdAt: -1 });
 
 module.exports = mongoose.model('Review', reviewSchema);

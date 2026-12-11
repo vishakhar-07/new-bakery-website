@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { prefetchGet } from '../../utils/storeCache';
 
 const categories = [
   {
@@ -36,6 +37,8 @@ function Categories() {
           <Link
             key={item.name}
             to={item.path}
+            onMouseEnter={() => prefetchGet('/products', { params: { category: item.path.slice(1) } })}
+            onFocus={() => prefetchGet('/products', { params: { category: item.path.slice(1) } })}
             className="group block bg-white rounded-3xl overflow-hidden shadow-md hover:shadow-xl transition"
           >
             <div className="h-60 overflow-hidden">

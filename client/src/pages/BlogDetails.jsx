@@ -1,6 +1,6 @@
 
 import { useEffect, useState } from "react";
-import api from "../api";
+import { cachedGet, getCachedData } from "../utils/storeCache";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import Seo from "../components/Seo";
 import { SITE_NAME, absoluteUrl } from "../config/site";
@@ -9,30 +9,47 @@ function BlogDetails() {
   const { slug } = useParams();
   const navigate = useNavigate();
 
-  const [blog, setBlog] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [blog, setBlog] = useState(() => getCachedData(`/blogs/${slug}`) || null);
+  const [loading, setLoading] = useState(() => !getCachedData(`/blogs/${slug}`));
   const [error, setError] = useState("");
 
   useEffect(() => {
-    setLoading(true);
+    let cancelled = false;
+    const cached = getCachedData(`/blogs/${slug}`);
+
+    if (cached) {
+      setBlog(cached);
+      setLoading(false);
+    } else {
+      setLoading(true);
+      setBlog(null);
+    }
     setError("");
-    setBlog(null);
 
-    api
-      .get(`/blogs/${slug}`)
-      .then((res) => {
-        setBlog(res.data);
+    cachedGet(`/blogs/${slug}`)
+      .then((data) => {
+        if (cancelled) return;
+        setBlog(data);
 
-        if (res.data.slug && res.data.slug !== slug) {
-          navigate(`/blog/${res.data.slug}`, { replace: true });
+        if (data.slug && data.slug !== slug) {
+          navigate(`/blog/${data.slug}`, { replace: true });
         }
       })
       .catch((err) => {
+        if (cancelled) return;
         console.error("Blog details error:", err);
-        setBlog(null);
-        setError("Blog could not be found.");
+        if (!cached) {
+          setBlog(null);
+          setError("Blog could not be found.");
+        }
       })
-      .finally(() => setLoading(false));
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, [slug, navigate]);
 
   if (loading) {

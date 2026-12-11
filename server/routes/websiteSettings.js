@@ -3,18 +3,27 @@ const express = require('express');
 const protect = require('../middleware/auth');
 const adminOnly = require('../middleware/adminOnly');
 const WebsiteSettings = require('../models/WebsiteSettings');
+const { getCached, setCached, invalidateCache } = require('../utils/responseCache');
 
 const router = express.Router();
 
 // GET public website settings
 router.get('/', async (req, res) => {
   try {
-    let settings = await WebsiteSettings.findOne();
-
-    if (!settings) {
-      settings = await WebsiteSettings.create({});
+    res.set('Cache-Control', 'public, max-age=60, stale-while-revalidate=120');
+    const cached = getCached('website-settings');
+    if (cached) {
+      return res.json(cached);
     }
 
+    let settings = await WebsiteSettings.findOne().select('-__v').lean();
+
+    if (!settings) {
+      const created = await WebsiteSettings.create({});
+      settings = created.toObject();
+    }
+
+    setCached('website-settings', settings);
     res.json(settings);
   } catch (error) {
     console.error('Website settings error:', error);
@@ -72,6 +81,8 @@ router.put('/', protect, adminOnly, async (req, res) => {
       Object.assign(settings, updateData);
       await settings.save();
     }
+
+    invalidateCache('website-settings');
 
     res.json({
       message: 'Website settings updated successfully',

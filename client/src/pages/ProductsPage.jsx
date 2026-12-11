@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
-import api from "../api";
+import { cachedGet, getCachedData, isCacheFresh } from "../utils/storeCache";
 import ProductCard from "../components/ProductCard";
 import CustomCakeButton from "../components/CustomCakeButton";
 import Reveal from "../components/Reveal";
@@ -53,30 +53,65 @@ const subCategorySeo = {
   },
 };
 
+function getInitialProducts(category, sub) {
+  const params = { category };
+  if (sub) params.subCategory = sub;
+
+  const exactCached = getCachedData("/products", params);
+  if (Array.isArray(exactCached)) {
+    return { items: exactCached, hasImmediateData: true };
+  }
+
+  if (sub) {
+    const parentCached = getCachedData("/products", { category });
+    if (Array.isArray(parentCached)) {
+      const normalizedSub = sub.toLowerCase();
+      return {
+        items: parentCached.filter(
+          (item) => (item.subCategory || "").toLowerCase() === normalizedSub
+        ),
+        hasImmediateData: true,
+      };
+    }
+  }
+
+  return { items: [], hasImmediateData: false };
+}
+
 function ProductsPage({ category: categoryProp, title: titleProp }) {
   const { slug } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
   const category = categoryProp || slug || "";
   const sub = searchParams.get("sub") || "";
 
-  const [products, setProducts] = useState([]);
-  const [categories, setCategories] = useState([]);
-  const [subCategories, setSubCategories] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [products, setProducts] = useState(
+    () => getInitialProducts(category, sub).items
+  );
+  const [categories, setCategories] = useState(() => {
+    const cached = getCachedData("/categories");
+    return Array.isArray(cached) ? cached : [];
+  });
+  const [subCategories, setSubCategories] = useState(() => {
+    const cached = getCachedData("/subcategories");
+    return Array.isArray(cached) ? cached : [];
+  });
+  const [loading, setLoading] = useState(
+    () => !getInitialProducts(category, sub).hasImmediateData
+  );
   const [error, setError] = useState("");
 
   useEffect(() => {
     let cancelled = false;
 
     Promise.all([
-      api.get("/categories"),
-      api.get("/subcategories"),
+      cachedGet("/categories"),
+      cachedGet("/subcategories"),
     ])
-      .then(([categoryRes, subCategoryRes]) => {
+      .then(([categoryData, subCategoryData]) => {
         if (cancelled) return;
-        setCategories(Array.isArray(categoryRes.data) ? categoryRes.data : []);
+        setCategories(Array.isArray(categoryData) ? categoryData : []);
         setSubCategories(
-          Array.isArray(subCategoryRes.data) ? subCategoryRes.data : []
+          Array.isArray(subCategoryData) ? subCategoryData : []
         );
       })
       .catch(() => {
@@ -93,21 +128,35 @@ function ProductsPage({ category: categoryProp, title: titleProp }) {
 
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
     setError("");
 
     const params = { category };
     if (sub) params.subCategory = sub;
 
-    api
-      .get("/products", { params })
-      .then((res) => {
+    const initial = getInitialProducts(category, sub);
+    if (initial.hasImmediateData) {
+      setProducts(initial.items);
+      setLoading(false);
+      if (isCacheFresh("/products", params)) {
+        return () => {
+          cancelled = true;
+        };
+      }
+    } else {
+      setProducts([]);
+      setLoading(true);
+    }
+
+    cachedGet("/products", { params })
+      .then((data) => {
         if (!cancelled) {
-          setProducts(Array.isArray(res.data) ? res.data : []);
+          setProducts(Array.isArray(data) ? data : []);
         }
       })
       .catch(() => {
-        if (!cancelled) setError("Could not load products. Please try again.");
+        if (!cancelled && !initial.hasImmediateData) {
+          setError("Could not load products. Please try again.");
+        }
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -228,8 +277,8 @@ function ProductsPage({ category: categoryProp, title: titleProp }) {
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5 lg:gap-6 mt-10">
         {products.map((product, index) => (
-          <Reveal key={product._id} delay={(index % 4) * 100}>
-            <ProductCard product={product} />
+          <Reveal key={product._id} delay={(index % 4) * 50}>
+            <ProductCard product={product} priority={index < 4} />
           </Reveal>
         ))}
       </div>

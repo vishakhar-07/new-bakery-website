@@ -8,14 +8,25 @@ const Product = require("../models/Product");
 
 const protect = require("../middleware/auth");
 const adminOnly = require("../middleware/adminOnly");
+const { getCached, setCached, invalidateCache } = require("../utils/responseCache");
 
 // GET all active categories (Public)
 router.get("/", async (req, res) => {
   try {
+    res.set("Cache-Control", "public, max-age=30, stale-while-revalidate=60");
+    const cached = getCached("categories:active");
+    if (cached) {
+      return res.json(cached);
+    }
+
     const categories = await Category.find({
       isActive: true,
-    }).sort({ sortOrder: 1, name: 1 });
+    })
+      .select("-__v")
+      .sort({ sortOrder: 1, name: 1 })
+      .lean();
 
+    setCached("categories:active", categories);
     res.json(categories);
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -48,6 +59,9 @@ router.post("/", protect, adminOnly, async (req, res) => {
     }
 
     const category = await Category.create(req.body);
+    invalidateCache("categories:");
+    invalidateCache("subcategories:");
+    invalidateCache("products:");
 
     res.status(201).json(category);
   } catch (error) {
@@ -72,6 +86,10 @@ router.put("/:id", protect, adminOnly, async (req, res) => {
         message: "Category not found",
       });
     }
+
+    invalidateCache("categories:");
+    invalidateCache("subcategories:");
+    invalidateCache("products:");
 
     res.json(category);
   } catch (error) {
@@ -103,6 +121,9 @@ router.delete("/:id", protect, adminOnly, async (req, res) => {
     }
 
     await category.deleteOne();
+    invalidateCache("categories:");
+    invalidateCache("subcategories:");
+    invalidateCache("products:");
 
     res.json({ message: "Category deleted successfully" });
   } catch (error) {

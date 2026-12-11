@@ -22,7 +22,7 @@ function Reveal({ children, delay = 0, className = '' }) {
           observer.disconnect();
         }
       },
-      { threshold: 0.15 }
+      { threshold: 0.01, rootMargin: '40px 0px' }
     );
 
     observer.observe(el);

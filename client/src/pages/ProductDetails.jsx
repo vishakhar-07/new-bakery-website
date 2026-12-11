@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
 import api from "../api";
+import { cachedGet, findCachedProduct, getCachedData } from "../utils/storeCache";
 import AddToCartModal from "../components/AddToCartModal";
 import BuyNowModal from "../components/BuyNowModal";
 import Seo from "../components/Seo";
@@ -15,8 +16,8 @@ function ProductDetails() {
   const { slug } = useParams();
   const navigate = useNavigate();
 
-  const [product, setProduct] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [product, setProduct] = useState(() => findCachedProduct(slug));
+  const [loading, setLoading] = useState(() => !findCachedProduct(slug));
   const [error, setError] = useState("");
   const [showModal, setShowModal] = useState(false);
   const [showBuyNowModal, setShowBuyNowModal] = useState(false);
@@ -36,29 +37,44 @@ function ProductDetails() {
 
   // Fetch product by ID or slug
   useEffect(() => {
+    let cancelled = false;
+    const cachedProduct = findCachedProduct(slug);
+
     const fetchProduct = async () => {
       try {
-        setLoading(true);
+        if (cachedProduct) {
+          setProduct(cachedProduct);
+          setLoading(false);
+        } else {
+          setLoading(true);
+        }
         setError("");
 
-        const response = await api.get(`/products/${slug}`);
-        setProduct(response.data);
+        const data = await cachedGet(`/products/${slug}`);
+        if (cancelled) return;
+        setProduct(data);
 
-        if (response.data.slug && response.data.slug !== slug) {
-          navigate(`/product/${response.data.slug}`, {
+        if (data.slug && data.slug !== slug) {
+          navigate(`/product/${data.slug}`, {
             replace: true,
           });
         }
       } catch (err) {
+        if (cancelled) return;
         console.error("Product details error:", err);
-        setProduct(null);
-        setError("Product could not be loaded.");
+        if (!cachedProduct) {
+          setProduct(null);
+          setError("Product could not be loaded.");
+        }
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
 
     fetchProduct();
+    return () => {
+      cancelled = true;
+    };
   }, [slug, navigate]);
 
   const productId = product?._id;
@@ -86,42 +102,57 @@ function ProductDetails() {
 
   // Fetch related products
   useEffect(() => {
+    let cancelled = false;
+
+    const buildRelated = (items) =>
+      (Array.isArray(items) ? items : [])
+        .filter(
+          (item) =>
+            item._id !== product._id &&
+            item.isAvailable !== false
+        )
+        .sort((a, b) => {
+          const aMatch =
+            a.subCategory === product.subCategory ? 1 : 0;
+          const bMatch =
+            b.subCategory === product.subCategory ? 1 : 0;
+
+          return bMatch - aMatch;
+        })
+        .slice(0, 4);
+
     const fetchRelatedProducts = async () => {
       if (!product?._id || !product?.category) return;
 
+      const cached = getCachedData("/products", {
+        category: product.category,
+      });
+      if (Array.isArray(cached)) {
+        setRelatedProducts(buildRelated(cached));
+      }
+
       try {
-        const response = await api.get("/products", {
+        const data = await cachedGet("/products", {
           params: {
             category: product.category,
           },
         });
 
-        const related = (
-          Array.isArray(response.data) ? response.data : []
-        )
-          .filter(
-            (item) =>
-              item._id !== product._id &&
-              item.isAvailable !== false
-          )
-          .sort((a, b) => {
-            const aMatch =
-              a.subCategory === product.subCategory ? 1 : 0;
-            const bMatch =
-              b.subCategory === product.subCategory ? 1 : 0;
-
-            return bMatch - aMatch;
-          })
-          .slice(0, 4);
-
-        setRelatedProducts(related);
+        if (!cancelled) {
+          setRelatedProducts(buildRelated(data));
+        }
       } catch (err) {
         console.error("Related products error:", err);
-        setRelatedProducts([]);
+        if (!cancelled && !Array.isArray(cached)) {
+          setRelatedProducts([]);
+        }
       }
     };
 
     fetchRelatedProducts();
+    return () => {
+      cancelled = true;
+    };
   }, [product?._id, product?.category, product?.subCategory]);
 
   // Submit review

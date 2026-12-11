@@ -5,6 +5,7 @@ const Blog = require('../models/Blog');
 const protect = require('../middleware/auth');
 const adminOnly = require('../middleware/adminOnly');
 const { applySlug } = require('../utils/slug');
+const { getCached, setCached, invalidateCache } = require('../utils/responseCache');
 
 const router = express.Router();
 
@@ -76,12 +77,20 @@ const ensureSortOrder = async () => {
 // GET all published blogs
 router.get('/', async (req, res) => {
   try {
+    res.set('Cache-Control', 'public, max-age=30, stale-while-revalidate=60');
+    const cached = getCached('blogs:published');
+    if (cached) {
+      return res.status(200).json(cached);
+    }
+
     const blogs = await Blog.find({
       isPublished: true,
     })
-      .select('-previousSlugs')
-      .sort({ sortOrder: 1, createdAt: -1 });
+      .select('-previousSlugs -content -__v')
+      .sort({ sortOrder: 1, createdAt: -1 })
+      .lean();
 
+    setCached('blogs:published', blogs);
     return res.status(200).json(blogs);
   } catch (error) {
     return sendError(res, error, 500);
@@ -165,6 +174,9 @@ router.put('/admin/reorder', protect, adminOnly, async (req, res) => {
     const blogs = await Blog.find({})
       .sort({ sortOrder: 1, createdAt: -1 });
 
+    invalidateCache('blogs:');
+    invalidateCache('blog:');
+
     return res.status(200).json({
       message: 'Blog order saved successfully',
       blogs,
@@ -187,6 +199,13 @@ router.get('/:slug', async (req, res) => {
       });
     }
 
+    res.set('Cache-Control', 'public, max-age=30, stale-while-revalidate=60');
+    const cacheKey = `blog:${slug}`;
+    const cached = getCached(cacheKey);
+    if (cached) {
+      return res.status(200).json(cached);
+    }
+
     const conditions = [
       { slug: slug },
       { previousSlugs: slug },
@@ -201,7 +220,9 @@ router.get('/:slug', async (req, res) => {
     const blog = await Blog.findOne({
       $or: conditions,
       isPublished: true,
-    }).select('-previousSlugs');
+    })
+      .select('-previousSlugs -__v')
+      .lean();
 
     if (!blog) {
       return res.status(404).json({
@@ -209,6 +230,7 @@ router.get('/:slug', async (req, res) => {
       });
     }
 
+    setCached(cacheKey, blog);
     return res.status(200).json(blog);
   } catch (error) {
     console.error('BLOG DETAILS ROUTE ERROR:', error);
@@ -245,6 +267,8 @@ router.post('/', protect, adminOnly, async (req, res) => {
     });
 
     await blog.save();
+    invalidateCache('blogs:');
+    invalidateCache('blog:');
 
     return res.status(201).json(blog);
   } catch (error) {
@@ -278,6 +302,8 @@ router.put('/:id', protect, adminOnly, async (req, res) => {
     });
 
     await blog.save();
+    invalidateCache('blogs:');
+    invalidateCache('blog:');
 
     return res.status(200).json(blog);
   } catch (error) {
@@ -301,6 +327,9 @@ router.delete('/:id', protect, adminOnly, async (req, res) => {
         message: 'Blog not found',
       });
     }
+
+    invalidateCache('blogs:');
+    invalidateCache('blog:');
 
     return res.status(200).json({
       message: 'Blog deleted successfully',

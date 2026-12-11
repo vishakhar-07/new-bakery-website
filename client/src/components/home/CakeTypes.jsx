@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { prefetchGet } from '../../utils/storeCache';
 
 const cakeTypes = [
   {
@@ -50,6 +51,8 @@ function CakeTypes() {
             <Link
               key={cake.sub}
               to={`/cakes?sub=${cake.sub}`}
+              onMouseEnter={() => prefetchGet('/products', { params: { category: 'cakes', subCategory: cake.sub } })}
+              onFocus={() => prefetchGet('/products', { params: { category: 'cakes', subCategory: cake.sub } })}
               className="group block bg-white rounded-2xl overflow-hidden shadow-sm hover:shadow-lg transition"
             >
               <div className="h-60 overflow-hidden">

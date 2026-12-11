@@ -1,7 +1,7 @@
 
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import api from "../api";
+import { cachedGet, getCachedData } from "../utils/storeCache";
 
 const quickLinks = [
   { name: "Home", path: "/" },
@@ -80,15 +80,30 @@ function Footer() {
   });
 
   useEffect(() => {
+    let cancelled = false;
+
+    const cached = getCachedData("/website-settings");
+    if (cached) {
+      setSettings((prev) => ({
+        ...prev,
+        ...cached,
+        socialLinks: {
+          ...prev.socialLinks,
+          ...(cached.socialLinks || {}),
+        },
+      }));
+    }
+
     const fetchSettings = async () => {
       try {
-        const response = await api.get("/website-settings");
+        const data = await cachedGet("/website-settings");
+        if (cancelled || !data) return;
         setSettings((prev) => ({
           ...prev,
-          ...response.data,
+          ...data,
           socialLinks: {
             ...prev.socialLinks,
-            ...(response.data.socialLinks || {}),
+            ...(data.socialLinks || {}),
           },
         }));
       } catch (error) {
@@ -97,6 +112,9 @@ function Footer() {
     };
 
     fetchSettings();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const socials = [
@@ -325,11 +343,10 @@ function Footer() {
           href="https://github.com/vishakhar-07"
           target="_blank"
           rel="noopener noreferrer"
-          aria-label="Contact me "
+          aria-label="Contact me"
           className="font-semibold text-[#E9B96E] hover:text-white transition-colors duration-300"
         >
-          Vishakha Rathod - 8103191711
-          
+          Vishakha Rathod
         </a>
       </span>
 

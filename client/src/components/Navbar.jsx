@@ -4,7 +4,7 @@ import { Link, NavLink, useNavigate } from "react-router-dom";
 import { useCart } from "../context/CartContext";
 import { useWishlist } from "../context/WishlistContext";
 import SearchBar from "./SearchBar";
-import api from "../api";
+import { cachedGet, getCachedData, prefetchGet } from "../utils/storeCache";
 
 const staticLinks = [
   { name: "Home", path: "/" },
@@ -73,18 +73,41 @@ function Navbar() {
     navigate("/");
   };
 
-  // Load categories
+  // Load categories and prefetch storefront data in the background
   useEffect(() => {
     let cancelled = false;
+    let idleTimer = null;
+    let idleId = null;
 
-    api.get("/categories")
-      .then((res) => {
-        if (!cancelled) {
-          setCategories(
-            Array.isArray(res.data)
-              ? res.data.filter((category) => category.isActive !== false)
-              : []
-          );
+    const cachedCategories = getCachedData("/categories");
+    if (Array.isArray(cachedCategories)) {
+      setCategories(
+        cachedCategories.filter((category) => category.isActive !== false)
+      );
+    }
+
+    cachedGet("/categories")
+      .then((data) => {
+        if (cancelled) return;
+        const activeCategories = Array.isArray(data)
+          ? data.filter((category) => category.isActive !== false)
+          : [];
+        setCategories(activeCategories);
+
+        const runPrefetch = () => {
+          if (cancelled) return;
+          prefetchGet("/subcategories");
+          activeCategories.forEach((cat) => {
+            if (cat.slug) {
+              prefetchGet("/products", { params: { category: cat.slug } });
+            }
+          });
+        };
+
+        if (typeof window.requestIdleCallback === "function") {
+          idleId = window.requestIdleCallback(runPrefetch, { timeout: 1200 });
+        } else {
+          idleTimer = setTimeout(runPrefetch, 250);
         }
       })
       .catch((err) => {
@@ -94,6 +117,10 @@ function Navbar() {
 
     return () => {
       cancelled = true;
+      if (idleId !== null && typeof window.cancelIdleCallback === "function") {
+        window.cancelIdleCallback(idleId);
+      }
+      if (idleTimer !== null) clearTimeout(idleTimer);
     };
   }, []);
 
@@ -101,14 +128,24 @@ function Navbar() {
   useEffect(() => {
     let cancelled = false;
 
-    api.get("/website-settings")
-      .then((res) => {
-        if (!cancelled && res.data) {
+    const cachedSettings = getCachedData("/website-settings");
+    if (cachedSettings) {
+      setSiteSettings((prev) => ({
+        ...prev,
+        siteName: cachedSettings.siteName || prev.siteName,
+        tagline: cachedSettings.tagline || prev.tagline,
+        logo: cachedSettings.logo || "",
+      }));
+    }
+
+    cachedGet("/website-settings")
+      .then((data) => {
+        if (!cancelled && data) {
           setSiteSettings((prev) => ({
             ...prev,
-            siteName: res.data.siteName || prev.siteName,
-            tagline: res.data.tagline || prev.tagline,
-            logo: res.data.logo || "",
+            siteName: data.siteName || prev.siteName,
+            tagline: data.tagline || prev.tagline,
+            logo: data.logo || "",
           }));
         }
       })
@@ -118,6 +155,25 @@ function Navbar() {
       cancelled = true;
     };
   }, []);
+
+  const prefetchLink = (path) => {
+    if (path === "/blog") {
+      prefetchGet("/blogs");
+      return;
+    }
+
+    const slug =
+      path === "/cakes" || path === "/pastry" || path === "/chocolates"
+        ? path.slice(1)
+        : path.startsWith("/category/")
+          ? path.replace("/category/", "")
+          : "";
+
+    if (slug) {
+      prefetchGet("/subcategories");
+      prefetchGet("/products", { params: { category: slug } });
+    }
+  };
 
   const categoryPath = (category) => {
     if (["cakes", "pastry", "chocolates"].includes(category.slug)) {
@@ -313,6 +369,8 @@ function Navbar() {
                       <Link
                         key={category._id || category.slug}
                         to={categoryPath(category)}
+                        onMouseEnter={() => prefetchLink(categoryPath(category))}
+                        onFocus={() => prefetchLink(categoryPath(category))}
                         onClick={() => setShowCategories(false)}
                         className="block px-5 py-3 text-sm text-[#4A3525] hover:bg-[#FFF1E3] hover:text-[#A65327] transition border-b border-orange-50 last:border-0"
                       >
@@ -335,6 +393,8 @@ function Navbar() {
                   key={link.path}
                   to={link.path}
                   end={link.path === "/"}
+                  onMouseEnter={() => prefetchLink(link.path)}
+                  onFocus={() => prefetchLink(link.path)}
                   className={({ isActive }) =>
                     `relative h-[48px] flex items-center text-xs font-semibold tracking-wide transition-colors duration-300 ${
                       isActive

@@ -59,5 +59,6 @@ subCategorySchema.index(
   { category: 1, slug: 1 },
   { unique: true }
 );
+subCategorySchema.index({ isActive: 1, sortOrder: 1, name: 1 });
 
 module.exports = mongoose.model("SubCategory", subCategorySchema);

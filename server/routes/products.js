@@ -5,12 +5,20 @@ const Product = require('../models/Product');
 const adminOnly = require('../middleware/adminOnly');
 const Category = require('../models/Category');
 const SubCategory = require('../models/SubCategory');
+const { getCached, setCached, invalidateCache } = require('../utils/responseCache');
 
 const router = express.Router();
 
 // GET /api/products
 router.get('/', async (req, res) => {
   try {
+    res.set('Cache-Control', 'public, max-age=30, stale-while-revalidate=60');
+    const cacheKey = `products:${req.originalUrl}`;
+    const cached = getCached(cacheKey);
+    if (cached) {
+      return res.json(cached);
+    }
+
     const filter = { isAvailable: true };
 
     if (req.query.category) {
@@ -57,8 +65,12 @@ router.get('/', async (req, res) => {
 
     const sort = sortOptions[req.query.sort] || sortOptions.newest;
 
-    const products = await Product.find(filter).sort(sort);
+    const products = await Product.find(filter)
+      .select('-previousSlugs -__v')
+      .sort(sort)
+      .lean();
 
+    setCached(cacheKey, products);
     res.json(products);
   } catch (error) {
     console.error('Get products error:', error);
@@ -69,7 +81,7 @@ router.get('/', async (req, res) => {
 // GET all products for admin
 router.get('/admin/all', protect, async (req, res) => {
   try {
-    const products = await Product.find().sort({ createdAt: -1 });
+    const products = await Product.find().sort({ createdAt: -1 }).lean();
     res.json(products);
   } catch (error) {
     console.error('Admin products error:', error);
@@ -80,19 +92,30 @@ router.get('/admin/all', protect, async (req, res) => {
 // GET product by MongoDB ID or slug
 router.get('/:id', async (req, res) => {
   try {
+    res.set('Cache-Control', 'public, max-age=30, stale-while-revalidate=60');
     const value = req.params.id;
+    const cacheKey = `product:${String(value).toLowerCase()}`;
+    const cached = getCached(cacheKey);
+    if (cached) {
+      return res.json(cached);
+    }
+
     let product = null;
 
     // First search by MongoDB ID if valid
     if (/^[0-9a-fA-F]{24}$/.test(value)) {
-      product = await Product.findById(value);
+      product = await Product.findById(value)
+        .select('-previousSlugs -__v')
+        .lean();
     }
 
     // If not found by ID, search by slug
     if (!product) {
       product = await Product.findOne({
         slug: value.toLowerCase(),
-      });
+      })
+        .select('-previousSlugs -__v')
+        .lean();
     }
 
     if (!product) {
@@ -101,6 +124,7 @@ router.get('/:id', async (req, res) => {
       });
     }
 
+    setCached(cacheKey, product);
     res.json(product);
   } catch (error) {
     console.error('Get product by ID/slug error:', error);
@@ -141,6 +165,8 @@ router.post('/', protect, adminOnly, async (req, res) => {
     }
 
     const product = await Product.create(req.body);
+    invalidateCache('products:');
+    invalidateCache('product:');
 
     res.status(201).json(product);
   } catch (error) {
@@ -214,6 +240,8 @@ router.put('/:id', protect, adminOnly, async (req, res) => {
         runValidators: true,
       }
     );
+    invalidateCache('products:');
+    invalidateCache('product:');
 
     res.json(product);
   } catch (error) {
@@ -234,6 +262,9 @@ router.delete('/:id', protect, adminOnly, async (req, res) => {
         message: 'Product not found',
       });
     }
+
+    invalidateCache('products:');
+    invalidateCache('product:');
 
     res.json({
       message: 'Product deleted',

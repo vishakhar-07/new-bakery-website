@@ -4,6 +4,7 @@ require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const path = require('path');
+const zlib = require('zlib');
 const connectDB = require('./config/db');
 const backfillSlugs = require('./utils/backfillSlugs');
 
@@ -12,6 +13,38 @@ const app = express();
 app.use(cors());
 app.use(express.json({ limit: '8mb' }));
 app.use(express.urlencoded({ extended: true }));
+
+// Compress JSON responses > 1 KB for faster page loads
+app.use((req, res, next) => {
+  const acceptEncoding = req.headers['accept-encoding'] || '';
+  if (!acceptEncoding.includes('gzip')) {
+    return next();
+  }
+
+  const originalJson = res.json.bind(res);
+  res.json = (body) => {
+    const jsonString = JSON.stringify(body);
+    if (!jsonString || jsonString.length < 1024) {
+      return originalJson(body);
+    }
+
+    zlib.gzip(Buffer.from(jsonString), (err, compressed) => {
+      if (err || res.headersSent) {
+        return originalJson(body);
+      }
+
+      res.setHeader('Content-Encoding', 'gzip');
+      res.setHeader('Vary', 'Accept-Encoding');
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      res.removeHeader('Content-Length');
+      res.send(compressed);
+    });
+
+    return res;
+  };
+
+  next();
+});
 
 // Serve uploaded images
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));

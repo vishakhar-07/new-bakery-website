@@ -1,29 +1,37 @@
 
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import api from "../../api";
+import { cachedGet, getCachedData } from "../../utils/storeCache";
 
 function BlogPreview() {
   const [blogs, setBlogs] = useState([]);
   const [activeIndex, setActiveIndex] = useState(0);
 
   useEffect(() => {
+    let cancelled = false;
+
+    const toPreview = (data) =>
+      Array.isArray(data)
+        ? data
+            .filter((blog) => blog.isPublished)
+            .sort(
+              (a, b) =>
+                new Date(b.createdAt || 0) -
+                new Date(a.createdAt || 0)
+            )
+            .slice(0, 4)
+        : [];
+
+    const cached = getCachedData("/blogs");
+    if (Array.isArray(cached)) {
+      setBlogs(toPreview(cached));
+    }
+
     const fetchBlogs = async () => {
       try {
-        const response = await api.get("/blogs");
-
-        const publishedBlogs = Array.isArray(response.data)
-          ? response.data
-              .filter((blog) => blog.isPublished)
-              .sort(
-                (a, b) =>
-                  new Date(b.createdAt || 0) -
-                  new Date(a.createdAt || 0)
-              )
-              .slice(0, 4)
-          : [];
-
-        setBlogs(publishedBlogs);
+        const data = await cachedGet("/blogs");
+        if (cancelled) return;
+        setBlogs(toPreview(data));
         setActiveIndex(0);
       } catch (err) {
         console.error("Blogs fetch error:", err);
@@ -31,6 +39,9 @@ function BlogPreview() {
     };
 
     fetchBlogs();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const blogsPerSlide = 2;

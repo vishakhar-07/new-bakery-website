@@ -8,33 +8,30 @@ import Seo from "./components/Seo";
 
 import { WishlistProvider } from "./context/WishlistContext";
 
-const Home = lazy(() => import("./pages/Home"));
-const Contact = lazy(() => import("./pages/Contact"));
-const Cart = lazy(() => import("./pages/Cart"));
-const ProductsPage = lazy(() => import("./pages/ProductsPage"));
-const Checkout = lazy(() => import("./pages/Checkout"));
-const About = lazy(() => import("./pages/About"));
-const Blog = lazy(() => import("./pages/Blog"));
-const BlogDetails = lazy(() => import("./pages/BlogDetails"));
-const SearchResults = lazy(() => import("./pages/SearchResults"));
-const FAQ = lazy(() => import("./pages/FAQ"));
-const ProductDetails = lazy(() => import("./pages/ProductDetails"));
-const ForgotPassword = lazy(() => import("./pages/ForgotPassword"));
-const ResetPassword = lazy(() => import("./pages/ResetPassword"));
-const Wishlist = lazy(() => import("./pages/Wishlist"));
+import Home from "./pages/Home";
+import Contact from "./pages/Contact";
+import Cart from "./pages/Cart";
+import ProductsPage from "./pages/ProductsPage";
+import Checkout from "./pages/Checkout";
+import About from "./pages/About";
+import Blog from "./pages/Blog";
+import BlogDetails from "./pages/BlogDetails";
+import SearchResults from "./pages/SearchResults";
+import FAQ from "./pages/FAQ";
+import ProductDetails from "./pages/ProductDetails";
+import Wishlist from "./pages/Wishlist";
 
 // Customer pages
-const Login = lazy(() => import("./pages/Login"));
-const Signup = lazy(() => import("./pages/Signup"));
-const MyOrders = lazy(() => import("./pages/MyOrders"));
-const Invoice = lazy(() => import("./pages/Invoice"));
+import Login from "./pages/Login";
+import Signup from "./pages/Signup";
+import MyOrders from "./pages/MyOrders";
+import Invoice from "./pages/Invoice";
+import CustomerProtectedRoute from "./components/CustomerProtectedRoute";
 
-const CustomerProtectedRoute = lazy(
-  () => import("./components/CustomerProtectedRoute")
-);
-
-// Admin pages
+// Admin pages (kept lazy so public visitors do not download admin code)
 const AdminLogin = lazy(() => import("./admin/AdminLogin"));
+const ForgotPassword = lazy(() => import("./pages/ForgotPassword"));
+const ResetPassword = lazy(() => import("./pages/ResetPassword"));
 const Dashboard = lazy(() => import("./admin/Dashboard"));
 const ProtectedRoute = lazy(() => import("./admin/ProtectedRoute"));
 const AdminLayout = lazy(() => import("./admin/AdminLayout"));
@@ -67,20 +64,27 @@ function NoIndexPages() {
   return page ? <Seo noindex title={page.title} /> : null;
 }
 
+function AdminRouteSuspense({ children }) {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen flex items-center justify-center">
+          Loading...
+        </div>
+      }
+    >
+      {children}
+    </Suspense>
+  );
+}
+
 function App() {
   return (
     <WishlistProvider>
       <ScrollToTop />
       <NoIndexPages />
 
-      <Suspense
-        fallback={
-          <div className="min-h-screen flex items-center justify-center">
-            Loading...
-          </div>
-        }
-      >
-        <Routes>
+      <Routes>
           <Route element={<PublicLayout />}>
             <Route path="/" element={<Home />} />
 
@@ -129,18 +133,39 @@ function App() {
           </Route>
 
           {/* Admin authentication */}
-          <Route path="/admin/login" element={<AdminLogin />} />
+          <Route
+            path="/admin/login"
+            element={
+              <AdminRouteSuspense>
+                <AdminLogin />
+              </AdminRouteSuspense>
+            }
+          />
           <Route
             path="/admin/forgot-password"
-            element={<ForgotPassword />}
+            element={
+              <AdminRouteSuspense>
+                <ForgotPassword />
+              </AdminRouteSuspense>
+            }
           />
           <Route
             path="/admin/reset-password/:token"
-            element={<ResetPassword />}
+            element={
+              <AdminRouteSuspense>
+                <ResetPassword />
+              </AdminRouteSuspense>
+            }
           />
 
           {/* Admin protected routes */}
-          <Route element={<ProtectedRoute />}>
+          <Route
+            element={
+              <AdminRouteSuspense>
+                <ProtectedRoute />
+              </AdminRouteSuspense>
+            }
+          >
             <Route path="/admin" element={<AdminLayout />}>
               <Route path="dashboard" element={<Dashboard />} />
               <Route path="products" element={<Products />} />
@@ -156,7 +181,6 @@ function App() {
             </Route>
           </Route>
         </Routes>
-      </Suspense>
     </WishlistProvider>
   );
 }

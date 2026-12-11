@@ -5,7 +5,7 @@ import AddToCartModal from "./AddToCartModal";
 import BuyNowModal from "./BuyNowModal";
 import { useWishlist } from "../context/WishlistContext";
 
-function ProductCard({ product }) {
+function ProductCard({ product, priority = false }) {
   const [showModal, setShowModal] = useState(false);
   const [showBuyNowModal, setShowBuyNowModal] = useState(false);
 
@@ -35,14 +35,14 @@ function ProductCard({ product }) {
 
         {/* Product Image */}
         <div className="relative h-48 sm:h-52 md:h-56 w-full shrink-0 overflow-hidden bg-orange-50">
-          <Link to={`/product/${product._id}`} className="block h-full">
+          <Link to={`/product/${product.slug || product._id}`} className="block h-full">
             {image ? (
              <img
                 src={image}
                 alt={product.name}
-                loading="lazy"
+                loading={priority ? "eager" : "lazy"}
                 decoding="async"
-                fetchPriority="low"
+                fetchPriority={priority ? "high" : "auto"}
                 width="400"
                 height="300"
                 className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
@@ -84,7 +84,7 @@ function ProductCard({ product }) {
 
           <h3 className="min-h-[3.5rem] line-clamp-2 font-heading text-lg font-semibold leading-7">
             <Link
-              to={`/product/${product._id}`}
+              to={`/product/${product.slug || product._id}`}
               className="transition hover:text-brand"
             >
               {product.name}

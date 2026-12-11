@@ -69,5 +69,8 @@ productSchema.index(
   { slug: 1 },
   { unique: true, partialFilterExpression: { slug: { $type: 'string' } } }
 );
+productSchema.index({ isAvailable: 1, category: 1, subCategory: 1, createdAt: -1 });
+productSchema.index({ isAvailable: 1, category: 1, price: 1 });
+productSchema.index({ isAvailable: 1, createdAt: -1 });
 
 module.exports = mongoose.model("Product", productSchema);
